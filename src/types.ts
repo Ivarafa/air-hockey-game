@@ -1,0 +1,63 @@
+// Game Constants - Centralized configuration following DRY principle
+export const GAME_CONFIG = {
+  // Canvas dimensions
+  CANVAS_WIDTH: 800,
+  CANVAS_HEIGHT: 600,
+  
+  // Field dimensions
+  FIELD_WIDTH: 700,
+  FIELD_HEIGHT: 500,
+  FIELD_MARGIN: 50,
+  
+  // Game objects
+  PADDLE_RADIUS: 20,
+  PUCK_RADIUS: 10,
+  
+  // Physics constants
+  PADDLE_MAX_SPEED: 230,
+  BASE_ACCELERATION: 460,
+  FRICTION_COEFFICIENT: 0.985,
+  PUCK_MAX_SPEED: 500,
+  PUCK_MIN_SPEED: 5,
+  
+  // Goal configuration
+  GOAL_OPENING_HEIGHT: 120,
+  GOAL_OPENING_Y_START: 190,
+  GOAL_OPENING_Y_END: 310,
+  GOAL_POCKET_DEPTH: 30,
+  
+  // Colors (following requirements)
+  COLORS: {
+    BACKGROUND: '#000000',
+    FIELD: '#FFFFFF',
+    BOUNDARIES: '#808080',
+    CENTER_LINE: '#90EE90', // Faded green
+    PLAYER1_PADDLE: '#FF0000', // Red
+    PLAYER2_PADDLE: '#0000FF', // Blue
+    PUCK: '#8B4513', // Saddle brown
+    GOAL_OPENING: '#000000', // Black
+  },
+  
+  // Game rules
+  WINNING_SCORE: 7,
+  TARGET_FPS: 60,
+} as const;
+
+// Position and velocity interfaces
+export interface Vector2D {
+  x: number;
+  y: number;
+}
+
+export interface Bounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+// Game action types
+export type GameAction = 'left' | 'right' | 'up' | 'down';
+
+// Game states (simplified as per requirements)
+export type GameState = 'ongoing' | 'paused' | 'done';
