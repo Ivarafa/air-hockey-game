@@ -1,0 +1,75 @@
+/* Air Hockey Game Styles - Old School Pixelated Aesthetic */
+:root {
+  font-family: "Courier New", "Monaco", "Consolas", monospace;
+  line-height: 1.2;
+  font-weight: normal;
+  
+  color: #FFFFFF;
+  background-color: #000000;
+  
+  font-synthesis: none;
+  text-rendering: optimizeSpeed;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background-color: #000000;
+  overflow: hidden; /* Prevent scrollbars */
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+.score-display {
+  font-size: 24px;
+  font-weight: bold;
+  color: #FFFFFF;
+  text-align: center;
+  padding: 0;
+  border: 2px solid #808080;
+  background-color: #1a1a1a;
+  min-width: 400px;
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-name {
+  background-color: #0d0d0d;
+  padding: 12px 20px;
+  border-right: 1px solid #808080;
+}
+
+.player-name:last-child {
+  border-right: none;
+  border-left: 1px solid #808080;
+}
+
+.score-numbers {
+  padding: 12px 30px;
+  background-color: #1a1a1a;
+  font-size: 28px;
+  letter-spacing: 4px;
+}
+
+#gameCanvas {
+  border: 2px solid #808080;
+  background-color: #000000;
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  display: block; /* Remove inline spacing */
+}

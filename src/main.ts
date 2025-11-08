@@ -1,51 +1,52 @@
 import './style.css';
-import { Game } from './core/Game';
-import { InputManager } from './core/InputManager';
+import { AppController } from './core/AppController';
 
-// Reflection: Main entry point is simple and focused on initialization.
-// It creates the game instance and starts the game loop without cluttering
-// the code with implementation details.
+// Reflection: Main entry point now uses AppController to manage the overall
+// application state (menu vs game). This separation allows for clean transitions
+// between different application states while maintaining focused responsibilities.
 
 function main(): void {
   const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
-  const scoreElement = document.getElementById('score') as HTMLElement;
-  const statusElement = document.getElementById('status') as HTMLElement;
+  const scoreElement = document.getElementById('scoreDisplay') as HTMLDivElement;
 
-  if (!canvas || !scoreElement || !statusElement) {
-    throw new Error('Required DOM elements not found');
+  if (!canvas) {
+    throw new Error('Game canvas not found');
+  }
+  if (!scoreElement) {
+    throw new Error('Score display element not found');
   }
 
-  // Initialize game and input manager
-  const game = new Game(canvas);
-  const inputManager = new InputManager(game);
+  // Initialize application controller
+  const app = new AppController(canvas);
 
   // Update score display
-  function updateUI(): void {
-    const score = game.getScore();
-    scoreElement.textContent = `PLAYER 1: ${score.player1} - ${score.player2} :PLAYER 2`;
-
-    const gameState = game.getGameState();
-    if (gameState === 'paused') {
-      statusElement.textContent = 'PAUSED - Press ESC to resume';
-    } else if (gameState === 'done') {
-      const winner = score.player1 >= 7 ? 'PLAYER 1' : 'PLAYER 2';
-      statusElement.textContent = `GAME OVER - ${winner} WINS!`;
+  function updateScoreDisplay(): void {
+    const currentState = app.getCurrentState();
+    const score = app.getCurrentScore();
+    
+    if (currentState === 'game' && score) {
+      const scoreNumbers = scoreElement.querySelector('.score-numbers');
+      if (scoreNumbers) {
+        scoreNumbers.textContent = `${score.player1} - ${score.player2}`;
+      }
+      scoreElement.style.display = 'flex';
     } else {
-      statusElement.textContent = '';
+      scoreElement.style.display = 'none';
     }
   }
 
-  // Main game loop
-  function gameLoop(currentTime: number): void {
-    game.update(currentTime);
-    game.render();
-    updateUI();
-    requestAnimationFrame(gameLoop);
+  // Main application loop
+  function appLoop(currentTime: number): void {
+    app.update(currentTime);
+    app.render();
+    updateScoreDisplay();
+    requestAnimationFrame(appLoop);
   }
 
-  // Start the game
-  console.log('Starting Air Hockey Game...');
-  requestAnimationFrame(gameLoop);
+  // Start the application
+  app.start();
+  console.log('Starting Air Hockey Application...');
+  requestAnimationFrame(appLoop);
 }
 
 // Initialize when DOM is ready
