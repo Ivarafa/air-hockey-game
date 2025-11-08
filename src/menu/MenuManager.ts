@@ -10,9 +10,7 @@ export class MenuManager {
   private currentMenu: MenuState = 'main';
   private selectedIndex = 0;
   private onStartGame?: (mode: GameMode) => void;
-
   private onResumeGame?: () => void;
-  private onRestartGame?: () => void;
   private onReturnToMenu?: () => void;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -23,12 +21,10 @@ export class MenuManager {
   public setCallbacks(callbacks: {
     onStartGame?: (mode: GameMode) => void;
     onResumeGame?: () => void;
-    onRestartGame?: () => void;
     onReturnToMenu?: () => void;
   }): void {
     this.onStartGame = callbacks.onStartGame;
     this.onResumeGame = callbacks.onResumeGame;
-    this.onRestartGame = callbacks.onRestartGame;
     this.onReturnToMenu = callbacks.onReturnToMenu;
   }
 
@@ -63,17 +59,12 @@ export class MenuManager {
     return [
       {
         id: 'resume',
-        label: 'Resume',
+        label: 'Resume Game',
         action: () => this.onResumeGame?.()
       },
       {
-        id: 'restart',
-        label: 'Restart',
-        action: () => this.onRestartGame?.()
-      },
-      {
         id: 'main-menu',
-        label: 'Main Menu',
+        label: 'Quit to Main Menu',
         action: () => this.onReturnToMenu?.()
       }
     ];
@@ -95,6 +86,17 @@ export class MenuManager {
     if (options[this.selectedIndex]) {
       options[this.selectedIndex].action();
     }
+  }
+
+  public setSelectedIndex(index: number): void {
+    const options = this.getCurrentOptions();
+    if (index >= 0 && index < options.length) {
+      this.selectedIndex = index;
+    }
+  }
+
+  public getSelectedIndex(): number {
+    return this.selectedIndex;
   }
 
   // Menu state management

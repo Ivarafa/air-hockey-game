@@ -28,7 +28,6 @@ export class AppController {
     this.menuManager.setCallbacks({
       onStartGame: (mode: GameMode) => this.startGame(mode),
       onResumeGame: () => this.resumeGame(),
-      onRestartGame: () => this.restartGame(),
       onReturnToMenu: () => this.returnToMainMenu()
     });
   }
@@ -46,6 +45,8 @@ export class AppController {
     this.canvas.addEventListener('click', (event) => {
       if (this.currentState === 'menu') {
         this.handleMenuClick(event);
+      } else if (this.currentState === 'game' && this.game.getGameState() === 'paused') {
+        this.handlePauseMenuClick(event);
       }
     });
   }
@@ -84,26 +85,72 @@ export class AppController {
       } else if (this.game.getGameState() === 'done') {
         this.returnToMainMenu();
       }
+      return;
     }
-    // Other game input is handled by the existing InputManager
+
+    // If game is paused, handle pause menu navigation
+    if (this.game.getGameState() === 'paused') {
+      this.handlePauseMenuInput(event);
+      return;
+    }
+    
+    // Other game input is handled by the existing InputManager when game is ongoing
+  }
+
+  private handlePauseMenuInput(event: KeyboardEvent): void {
+    switch (event.code) {
+      case 'ArrowUp':
+      case 'KeyW':
+        event.preventDefault();
+        this.menuManager.navigateUp();
+        break;
+      case 'ArrowDown':
+      case 'KeyS':
+        event.preventDefault();
+        this.menuManager.navigateDown();
+        break;
+      case 'Enter':
+      case 'Space':
+        event.preventDefault();
+        this.menuManager.selectOption();
+        break;
+    }
   }
 
   private handleMenuClick(event: MouseEvent): void {
     // Simple click-to-select implementation
-    // This is a basic implementation - could be enhanced with precise hit detection
     const rect = this.canvas.getBoundingClientRect();
     const y = event.clientY - rect.top;
     
     if (this.menuManager.getCurrentMenu() === 'main') {
       // Main menu options are at y positions: 250, 300, 350, 400 (with 50px spacing)
       const optionIndex = Math.floor((y - 220) / 50);
+      
       if (optionIndex >= 0 && optionIndex < 4) {
-        // Navigate to option and select it
-        while (this.getSelectedIndex() !== optionIndex) {
-          this.menuManager.navigateDown();
-        }
+        // Set the selected index and select the option
+        this.menuManager.setSelectedIndex(optionIndex);
         this.menuManager.selectOption();
       }
+    }
+  }
+
+  private handlePauseMenuClick(event: MouseEvent): void {
+    // Simple click-to-select implementation for pause menu
+    const rect = this.canvas.getBoundingClientRect();
+    const y = event.clientY - rect.top;
+    
+    // Pause menu has 2 options with different layout
+    // Box starts at center, options start at y + 110 with 40px spacing
+    const boxY = (this.canvas.height - 200) / 2; // Adjusted for 2 options (smaller box)
+    const startY = boxY + 110;
+    const spacing = 40;
+    
+    const optionIndex = Math.floor((y - startY + 20) / spacing); // +20 for option height
+    
+    if (optionIndex >= 0 && optionIndex < 2) {
+      // Set the selected index and select the option
+      this.menuManager.setSelectedIndex(optionIndex);
+      this.menuManager.selectOption();
     }
   }
 
@@ -111,6 +158,9 @@ export class AppController {
   private startGame(mode: GameMode): void {
     this.currentGameMode = mode;
     this.currentState = 'game';
+    
+    // Create new game instance to reset everything (score, positions, etc.)
+    this.game = new Game(this.canvas);
     
     // Initialize game input manager when starting game
     this.gameInputManager = new InputManager(this.game);
@@ -129,24 +179,13 @@ export class AppController {
     this.game.togglePause();
   }
 
-  private restartGame(): void {
-    // Create new game instance to reset everything
-    this.game = new Game(this.canvas);
-    this.currentState = 'game';
-  }
-
   private returnToMainMenu(): void {
     this.currentState = 'menu';
     this.currentGameMode = null;
     this.menuManager.showMainMenu();
   }
 
-  // Get selected index for click handling (simplified implementation)
-  private getSelectedIndex(): number {
-    // This is a simplified approach - in a real implementation,
-    // we'd expose this from MenuManager
-    return 0;
-  }
+
 
   // Main update loop
   public update(currentTime: number): void {

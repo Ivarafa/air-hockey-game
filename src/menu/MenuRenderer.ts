@@ -56,12 +56,12 @@ export class MenuRenderer {
   // Draw pause menu overlay
   public drawPauseMenu(options: MenuOption[], selectedIndex: number): void {
     // Draw semi-transparent overlay
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    this.ctx.fillStyle = 'rgba(128, 128, 128, 0.8)';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Draw pause menu box
+    // Draw pause menu box (smaller for 2 options)
     const boxWidth = 300;
-    const boxHeight = 250;
+    const boxHeight = 200;
     const boxX = (this.canvas.width - boxWidth) / 2;
     const boxY = (this.canvas.height - boxHeight) / 2;
 

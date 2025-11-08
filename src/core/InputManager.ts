@@ -10,7 +10,7 @@ export class InputManager {
   private game: Game;
 
   // Key mappings as specified in requirements
-  private readonly keyMappings: Record<string, { player: number; action: GameAction | 'pause' }> = {
+  private readonly keyMappings: Record<string, { player: number; action: GameAction }> = {
     // Player 1 (WASD)
     'KeyW': { player: 1, action: 'up' as GameAction },
     'KeyA': { player: 1, action: 'left' as GameAction },
@@ -21,10 +21,7 @@ export class InputManager {
     'ArrowUp': { player: 2, action: 'up' as GameAction },
     'ArrowLeft': { player: 2, action: 'left' as GameAction },
     'ArrowDown': { player: 2, action: 'down' as GameAction },
-    'ArrowRight': { player: 2, action: 'right' as GameAction },
-    
-    // ESC for pause/unpause
-    'Escape': { player: 0, action: 'pause' as GameAction }
+    'ArrowRight': { player: 2, action: 'right' as GameAction }
   };
 
   constructor(game: Game) {
@@ -73,19 +70,13 @@ export class InputManager {
     const mapping = this.keyMappings[key];
     if (!mapping) return;
 
-    // Handle pause toggle
-    if (mapping.action === 'pause' && isPressed) {
-      this.game.togglePause();
-      return;
-    }
-
     // Handle player actions
     const player = mapping.player === 1 ? this.game.getPlayer1() : this.game.getPlayer2();
-    if (player && mapping.action !== 'pause') {
+    if (player) {
       if (isPressed) {
-        player.addAction(mapping.action as GameAction);
+        player.addAction(mapping.action);
       } else {
-        player.removeAction(mapping.action as GameAction);
+        player.removeAction(mapping.action);
       }
     }
   }
