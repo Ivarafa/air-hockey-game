@@ -89,6 +89,58 @@ export class Renderer {
       GAME_CONFIG.GOAL_POCKET_DEPTH,
       GAME_CONFIG.GOAL_OPENING_HEIGHT
     );
+
+    // Draw goal nets (white lines across goal openings)
+    this.drawGoalNets();
+  }
+
+  // Draw white "net" lines across goal openings for better visualization
+  private drawGoalNets(): void {
+    const margin = GAME_CONFIG.FIELD_MARGIN;
+    const fieldWidth = GAME_CONFIG.FIELD_WIDTH;
+    
+    this.ctx.strokeStyle = '#FFFFFF'; // White color
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([2, 2]); // Dashed line pattern for net effect
+    
+    // Left goal net (vertical lines)
+    for (let i = 0; i < 6; i++) {
+      const x = margin - (GAME_CONFIG.GOAL_POCKET_DEPTH * (i + 1) / 6);
+      this.ctx.beginPath();
+      this.ctx.moveTo(x, GAME_CONFIG.GOAL_OPENING_Y_START);
+      this.ctx.lineTo(x, GAME_CONFIG.GOAL_OPENING_Y_END);
+      this.ctx.stroke();
+    }
+    
+    // Left goal net (horizontal lines)
+    for (let i = 0; i < 8; i++) {
+      const y = GAME_CONFIG.GOAL_OPENING_Y_START + (GAME_CONFIG.GOAL_OPENING_HEIGHT * (i + 1) / 8);
+      this.ctx.beginPath();
+      this.ctx.moveTo(margin - GAME_CONFIG.GOAL_POCKET_DEPTH, y);
+      this.ctx.lineTo(margin, y);
+      this.ctx.stroke();
+    }
+    
+    // Right goal net (vertical lines)
+    for (let i = 0; i < 6; i++) {
+      const x = margin + fieldWidth + (GAME_CONFIG.GOAL_POCKET_DEPTH * (i + 1) / 6);
+      this.ctx.beginPath();
+      this.ctx.moveTo(x, GAME_CONFIG.GOAL_OPENING_Y_START);
+      this.ctx.lineTo(x, GAME_CONFIG.GOAL_OPENING_Y_END);
+      this.ctx.stroke();
+    }
+    
+    // Right goal net (horizontal lines)
+    for (let i = 0; i < 8; i++) {
+      const y = GAME_CONFIG.GOAL_OPENING_Y_START + (GAME_CONFIG.GOAL_OPENING_HEIGHT * (i + 1) / 8);
+      this.ctx.beginPath();
+      this.ctx.moveTo(margin + fieldWidth, y);
+      this.ctx.lineTo(margin + fieldWidth + GAME_CONFIG.GOAL_POCKET_DEPTH, y);
+      this.ctx.stroke();
+    }
+    
+    // Reset line dash pattern
+    this.ctx.setLineDash([]);
   }
 
   // Get the rendering context for entities to draw themselves

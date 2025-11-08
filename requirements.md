@@ -39,6 +39,7 @@
 - [ ] 2D top-down perspective rendering (left-right orientation)
 - [ ] Clear visual distinction between player areas (left side vs right side)
 - [ ] Black goal pocket openings on left and right ends of the field
+- [ ] White dashed net lines across goal openings for better goal visualization
 
 ### Game Modes (Contest Focus)
 
@@ -93,15 +94,15 @@
 - [ ] Canvas size: 800x600 pixels (4:3 aspect ratio)
 - [ ] Playing field: 700x500 pixels (centered with 50px margin)
 - [ ] Goal pocket openings: 120px tall openings in the field walls (true openings in wall)
-  - Left goal opening: No wall collision in area x = 50, y = 190-310 (opening in left wall)
-  - Right goal opening: No wall collision in area x = 750, y = 190-310 (opening in right wall)
+  - Left goal opening: No wall collision in area x = 50, y = 240-360 (opening in left wall, centered in field)
+  - Right goal opening: No wall collision in area x = 750, y = 240-360 (opening in right wall, centered in field)
 - [ ] Goal pocket depth: 30px deep pockets behind wall openings (x = 20-50 left, x = 750-780 right)
 - [ ] Player paddles: 40px diameter circles (20px radius)
 - [ ] Puck: 20px diameter circle (10px radius)
 - [ ] Center line: 2px wide faded green line across field height (vertical line at x = 400)
 - [ ] Field wall structure with goal pocket openings:
-  - Left wall: x = 50, y = 50-190 and y = 310-550 (gap at y = 190-310 for goal opening)
-  - Right wall: x = 750, y = 50-190 and y = 310-550 (gap at y = 190-310 for goal opening)
+  - Left wall: x = 50, y = 50-240 and y = 360-550 (gap at y = 240-360 for goal opening)
+  - Right wall: x = 750, y = 50-240 and y = 360-550 (gap at y = 240-360 for goal opening)
   - Top wall: x = 50-750, y = 50 (continuous)
   - Bottom wall: x = 50-750, y = 550 (continuous)
   - Goal pocket walls: Back walls at x = 20 (left) and x = 780 (right), side walls connecting openings
@@ -168,10 +169,10 @@
 - [ ] Puck-to-field-boundary collision: Circle edge touches wall boundary (only where walls exist)
 
 #### Goal Pocket System (Opening-Based Detection)
-- [ ] Goal pocket openings: Gaps in field walls at y = 190-310 (no wall collision in openings)
+- [ ] Goal pocket openings: Gaps in field walls at y = 240-360 (no wall collision in openings)
 - [ ] Goal detection trigger: Puck center crosses wall opening threshold
-  - Left goal: Puck center crosses x = 50 AND y is within 190-310 (entering pocket through opening)
-  - Right goal: Puck center crosses x = 750 AND y is within 190-310 (entering pocket through opening)
+  - Left goal: Puck center crosses x = 50 AND y is within 240-360 (entering pocket through opening)
+  - Right goal: Puck center crosses x = 750 AND y is within 240-360 (entering pocket through opening)
 - [ ] Goal pocket physics: Puck can enter pocket area behind wall opening (x = 20-50 left, x = 750-780 right)
 - [ ] No wall bounce at openings: Puck passes through wall openings without collision
 - [ ] Goal pocket boundaries: Puck collides with pocket back wall (x = 20 left, x = 780 right) and side walls
@@ -192,7 +193,7 @@
 - [ ] Paddle-paddle collision: Elastic collision with equal mass assumption and 0.7 energy transfer
 - [ ] Wall-puck collision: Perfect elastic reflection (angle of incidence = angle of reflection)
 - [ ] Goal pocket collision system:
-  - Goal detection: Puck center crosses wall opening threshold (x = 50/750) within y = 190-310
+  - Goal detection: Puck center crosses wall opening threshold (x = 50/750) within y = 240-360
   - No wall collision: Puck passes through goal openings without bouncing
   - Pocket physics: Puck can move freely in pocket area, collides with pocket walls normally
   - Goal scoring: Immediate when puck center crosses opening threshold in correct y range
@@ -203,7 +204,7 @@
   2. Paddle collision (affects puck trajectory)  
   3. Wall collision (simple reflection, but not at goal openings)
 - [ ] Tunneling prevention: Continuous collision detection if speed > 15px/frame
-- [ ] Goal opening behavior: No collision detection at x = 50 (y = 190-310) and x = 750 (y = 190-310)
+- [ ] Goal opening behavior: No collision detection at x = 50 (y = 240-360) and x = 750 (y = 240-360)
 - [ ] Realistic physics: Paddle movement direction and speed significantly affects puck trajectory
 
 ## Technical Architecture Requirements
@@ -347,12 +348,12 @@
   "fieldBounds": { "left": 50, "right": 750, "top": 50, "bottom": 550 },
   "goals": {
     "player1": { 
-      "goalLine": { "x": 65, "y1": 190, "y2": 310 },
-      "visualBounds": { "x": 50, "y": 190, "width": 30, "height": 120 }
+      "goalLine": { "x": 65, "y1": 240, "y2": 360 },
+      "visualBounds": { "x": 50, "y": 240, "width": 30, "height": 120 }
     },
     "player2": { 
-      "goalLine": { "x": 735, "y1": 190, "y2": 310 },
-      "visualBounds": { "x": 720, "y": 190, "width": 30, "height": 120 }
+      "goalLine": { "x": 735, "y1": 240, "y2": 360 },
+      "visualBounds": { "x": 720, "y": 240, "width": 30, "height": 120 }
     }
   }
 }
@@ -459,6 +460,7 @@
   - No particle effects or trails (performance priority)
 - [ ] Goal areas:
   - Rendered as pure black rectangles (absence of field background)
+  - White dashed net lines (cross-hatch pattern) for goal visualization
   - Sharp edges, no visual depth effects
 
 ### UI Layout & Positioning

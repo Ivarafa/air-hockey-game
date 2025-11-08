@@ -22,8 +22,8 @@ export const GAME_CONFIG = {
   
   // Goal configuration
   GOAL_OPENING_HEIGHT: 120,
-  GOAL_OPENING_Y_START: 190,
-  GOAL_OPENING_Y_END: 310,
+  GOAL_OPENING_Y_START: 240,  // Centered in field: 50 + (500-120)/2 = 240
+  GOAL_OPENING_Y_END: 360,    // 240 + 120 = 360
   GOAL_POCKET_DEPTH: 30,
   
   // Colors (following requirements)
