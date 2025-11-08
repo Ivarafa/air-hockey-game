@@ -29,7 +29,7 @@ body {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 20px;
+  gap: var(--score-display-gap, 20px);
 }
 
 .score-display {
@@ -40,7 +40,7 @@ body {
   padding: 0;
   border: 2px solid #808080;
   background-color: #1a1a1a;
-  min-width: 400px;
+  min-width: var(--score-display-min-width, 400px);
   letter-spacing: 2px;
   display: flex;
   align-items: center;

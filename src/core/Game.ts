@@ -49,23 +49,27 @@ export class Game {
 
   // Main game loop
   public update(currentTime: number): void {
-    const deltaTime = (currentTime - this.lastTime) / 1000; // Convert to seconds
-    this.lastTime = currentTime;
+    try {
+      const deltaTime = (currentTime - this.lastTime) / 1000; // Convert to seconds
+      this.lastTime = currentTime;
 
-    // Skip update if delta time is too large (e.g., tab was inactive)
-    if (deltaTime > 0.1) return;
+      // Skip update if delta time is too large (e.g., tab was inactive)
+      if (deltaTime > GAME_CONFIG.MAX_DELTA_TIME) return;
 
-    // Only update game objects if game is ongoing
-    if (this.gameState === 'ongoing') {
-      this.player1.update(deltaTime);
-      this.player2.update(deltaTime);
-      this.puck.update(deltaTime);
+      // Only update game objects if game is ongoing
+      if (this.gameState === 'ongoing') {
+        this.player1.update(deltaTime);
+        this.player2.update(deltaTime);
+        this.puck.update(deltaTime);
 
-      // Handle collisions
-      this.handleCollisions();
+        // Handle collisions
+        this.handleCollisions();
 
-      // Check for goals
-      this.checkGoals();
+        // Check for goals
+        this.checkGoals();
+      }
+    } catch (error) {
+      console.error('Error in game update:', error);
     }
   }
 

@@ -41,6 +41,27 @@ export const GAME_CONFIG = {
   // Game rules
   WINNING_SCORE: 7,
   TARGET_FPS: 60,
+  
+  // Menu layout constants
+  MENU: {
+    MAIN_MENU_START_Y: 220,
+    MAIN_MENU_OPTION_HEIGHT: 50,
+    MAIN_MENU_OPTION_COUNT: 4,
+    
+    PAUSE_MENU_WIDTH: 300,
+    PAUSE_MENU_HEIGHT: 200,
+    PAUSE_MENU_START_Y_OFFSET: 110,
+    PAUSE_MENU_OPTION_HEIGHT: 40,
+    PAUSE_MENU_OPTION_COUNT: 2,
+    PAUSE_MENU_OPTION_PADDING: 20,
+    
+    SCORE_DISPLAY_MIN_WIDTH: 400,
+    SCORE_DISPLAY_GAP: 20,
+  },
+  
+  // Performance constants
+  MAX_DELTA_TIME: 0.1, // Skip frames if delta > 100ms
+  CANVAS_CONTEXT_ALPHA: false, // Disable alpha for performance
 } as const;
 
 // Position and velocity interfaces

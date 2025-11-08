@@ -59,9 +59,9 @@ export class MenuRenderer {
     this.ctx.fillStyle = 'rgba(128, 128, 128, 0.8)';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Draw pause menu box (smaller for 2 options)
-    const boxWidth = 300;
-    const boxHeight = 200;
+    // Draw pause menu box using constants
+    const boxWidth = GAME_CONFIG.MENU.PAUSE_MENU_WIDTH;
+    const boxHeight = GAME_CONFIG.MENU.PAUSE_MENU_HEIGHT;
     const boxX = (this.canvas.width - boxWidth) / 2;
     const boxY = (this.canvas.height - boxHeight) / 2;
 
@@ -80,8 +80,8 @@ export class MenuRenderer {
 
     // Draw menu options
     this.ctx.font = '20px "Courier New", monospace';
-    const startY = boxY + 110;
-    const spacing = 40;
+    const startY = boxY + GAME_CONFIG.MENU.PAUSE_MENU_START_Y_OFFSET;
+    const spacing = GAME_CONFIG.MENU.PAUSE_MENU_OPTION_HEIGHT;
 
     options.forEach((option, index) => {
       const y = startY + (index * spacing);

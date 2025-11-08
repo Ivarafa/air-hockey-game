@@ -6,18 +6,19 @@ import { AppController } from './core/AppController';
 // between different application states while maintaining focused responsibilities.
 
 function main(): void {
-  const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
-  const scoreElement = document.getElementById('scoreDisplay') as HTMLDivElement;
+  try {
+    const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
+    const scoreElement = document.getElementById('scoreDisplay') as HTMLDivElement;
 
-  if (!canvas) {
-    throw new Error('Game canvas not found');
-  }
-  if (!scoreElement) {
-    throw new Error('Score display element not found');
-  }
+    if (!canvas) {
+      throw new Error('Game canvas not found');
+    }
+    if (!scoreElement) {
+      throw new Error('Score display element not found');
+    }
 
-  // Initialize application controller
-  const app = new AppController(canvas);
+    // Initialize application controller
+    const app = new AppController(canvas);
 
   // Update score display
   function updateScoreDisplay(): void {
@@ -43,15 +44,35 @@ function main(): void {
     requestAnimationFrame(appLoop);
   }
 
-  // Start the application
-  app.start();
-  console.log('Starting Air Hockey Application...');
-  requestAnimationFrame(appLoop);
+    // Start the application
+    app.start();
+    console.log('Starting Air Hockey Application...');
+    requestAnimationFrame(appLoop);
+    
+    // Add cleanup on window unload
+    window.addEventListener('beforeunload', () => {
+      app.dispose();
+    });
+    
+  } catch (error) {
+    console.error('Failed to initialize Air Hockey game:', error);
+    document.body.innerHTML = `
+      <div style="color: white; text-align: center; padding: 50px; font-family: monospace;">
+        <h1>Game Failed to Load</h1>
+        <p>Error: ${error instanceof Error ? error.message : 'Unknown error'}</p>
+        <p>Please refresh the page to try again.</p>
+      </div>
+    `;
+  }
 }
 
 // Initialize when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', main);
-} else {
-  main();
+try {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', main);
+  } else {
+    main();
+  }
+} catch (error) {
+  console.error('Critical initialization error:', error);
 }

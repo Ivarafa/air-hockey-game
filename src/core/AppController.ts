@@ -1,4 +1,5 @@
 import type { AppState, GameMode } from '../types';
+import { GAME_CONFIG } from '../types';
 import { Game } from '../core/Game';
 import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
@@ -13,12 +14,20 @@ export class AppController {
   private menuManager: MenuManager;
   private gameInputManager: InputManager | null = null;
   private currentState: AppState = 'menu';
-  private currentGameMode: GameMode | null = null;
+  
+  // Event listener cleanup
+  private keydownHandler: (event: KeyboardEvent) => void;
+  private clickHandler: (event: MouseEvent) => void;
+  private disposed = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.game = new Game(canvas);
     this.menuManager = new MenuManager(canvas);
+    
+    // Initialize event handlers
+    this.keydownHandler = this.handleKeyDown.bind(this);
+    this.clickHandler = this.handleClick.bind(this);
     
     this.setupMenuCallbacks();
     this.setupInputHandling();
@@ -33,22 +42,37 @@ export class AppController {
   }
 
   private setupInputHandling(): void {
-    document.addEventListener('keydown', (event) => {
+    // Add event listeners with proper cleanup support
+    document.addEventListener('keydown', this.keydownHandler);
+    this.canvas.addEventListener('click', this.clickHandler);
+  }
+
+  private handleKeyDown(event: KeyboardEvent): void {
+    if (this.disposed) return;
+    
+    try {
       if (this.currentState === 'menu') {
         this.handleMenuInput(event);
       } else if (this.currentState === 'game') {
         this.handleGameInput(event);
       }
-    });
+    } catch (error) {
+      console.error('Error handling keydown:', error);
+    }
+  }
 
-    // Handle mouse clicks for menu
-    this.canvas.addEventListener('click', (event) => {
+  private handleClick(event: MouseEvent): void {
+    if (this.disposed) return;
+    
+    try {
       if (this.currentState === 'menu') {
         this.handleMenuClick(event);
       } else if (this.currentState === 'game' && this.game.getGameState() === 'paused') {
         this.handlePauseMenuClick(event);
       }
-    });
+    } catch (error) {
+      console.error('Error handling click:', error);
+    }
   }
 
   private handleMenuInput(event: KeyboardEvent): void {
@@ -118,56 +142,71 @@ export class AppController {
   }
 
   private handleMenuClick(event: MouseEvent): void {
-    // Simple click-to-select implementation
-    const rect = this.canvas.getBoundingClientRect();
-    const y = event.clientY - rect.top;
-    
-    if (this.menuManager.getCurrentMenu() === 'main') {
-      // Main menu options are at y positions: 250, 300, 350, 400 (with 50px spacing)
-      const optionIndex = Math.floor((y - 220) / 50);
+    try {
+      // Simple click-to-select implementation
+      const rect = this.canvas.getBoundingClientRect();
+      const y = event.clientY - rect.top;
       
-      if (optionIndex >= 0 && optionIndex < 4) {
-        // Set the selected index and select the option
-        this.menuManager.setSelectedIndex(optionIndex);
-        this.menuManager.selectOption();
+      if (this.menuManager.getCurrentMenu() === 'main') {
+        const optionIndex = Math.floor((y - GAME_CONFIG.MENU.MAIN_MENU_START_Y) / GAME_CONFIG.MENU.MAIN_MENU_OPTION_HEIGHT);
+        
+        if (optionIndex >= 0 && optionIndex < GAME_CONFIG.MENU.MAIN_MENU_OPTION_COUNT) {
+          // Set the selected index and select the option
+          this.menuManager.setSelectedIndex(optionIndex);
+          this.menuManager.selectOption();
+        }
       }
+    } catch (error) {
+      console.error('Error handling menu click:', error);
     }
   }
 
   private handlePauseMenuClick(event: MouseEvent): void {
-    // Simple click-to-select implementation for pause menu
-    const rect = this.canvas.getBoundingClientRect();
-    const y = event.clientY - rect.top;
-    
-    // Pause menu has 2 options with different layout
-    // Box starts at center, options start at y + 110 with 40px spacing
-    const boxY = (this.canvas.height - 200) / 2; // Adjusted for 2 options (smaller box)
-    const startY = boxY + 110;
-    const spacing = 40;
-    
-    const optionIndex = Math.floor((y - startY + 20) / spacing); // +20 for option height
-    
-    if (optionIndex >= 0 && optionIndex < 2) {
-      // Set the selected index and select the option
-      this.menuManager.setSelectedIndex(optionIndex);
-      this.menuManager.selectOption();
+    try {
+      // Simple click-to-select implementation for pause menu
+      const rect = this.canvas.getBoundingClientRect();
+      const y = event.clientY - rect.top;
+      
+      // Calculate pause menu layout using constants
+      const boxY = (this.canvas.height - GAME_CONFIG.MENU.PAUSE_MENU_HEIGHT) / 2;
+      const startY = boxY + GAME_CONFIG.MENU.PAUSE_MENU_START_Y_OFFSET;
+      const spacing = GAME_CONFIG.MENU.PAUSE_MENU_OPTION_HEIGHT;
+      
+      const optionIndex = Math.floor((y - startY + GAME_CONFIG.MENU.PAUSE_MENU_OPTION_PADDING) / spacing);
+      
+      if (optionIndex >= 0 && optionIndex < GAME_CONFIG.MENU.PAUSE_MENU_OPTION_COUNT) {
+        // Set the selected index and select the option
+        this.menuManager.setSelectedIndex(optionIndex);
+        this.menuManager.selectOption();
+      }
+    } catch (error) {
+      console.error('Error handling pause menu click:', error);
     }
   }
 
   // Game state management
   private startGame(mode: GameMode): void {
-    this.currentGameMode = mode;
-    this.currentState = 'game';
-    
-    // Create new game instance to reset everything (score, positions, etc.)
-    this.game = new Game(this.canvas);
-    
-    // Initialize game input manager when starting game
-    this.gameInputManager = new InputManager(this.game);
-    
-    // For now, all modes start the same way (Player vs Player)
-    // API modes will be implemented in Phase 3
-    console.log(`Starting game in ${mode} mode`);
+    try {
+      this.currentState = 'game';
+      
+      // Dispose old game input manager if exists
+      if (this.gameInputManager) {
+        this.gameInputManager.dispose();
+      }
+      
+      // Create new game instance to reset everything (score, positions, etc.)
+      this.game = new Game(this.canvas);
+      
+      // Initialize game input manager when starting game
+      this.gameInputManager = new InputManager(this.game);
+      
+      // For now, all modes start the same way (Player vs Player)
+      // API modes will be implemented in Phase 3
+      console.log(`Starting game in ${mode} mode`);
+    } catch (error) {
+      console.error('Error starting game:', error);
+      this.returnToMainMenu();
+    }
   }
 
   private pauseGame(): void {
@@ -181,7 +220,6 @@ export class AppController {
 
   private returnToMainMenu(): void {
     this.currentState = 'menu';
-    this.currentGameMode = null;
     this.menuManager.showMainMenu();
   }
 
@@ -225,5 +263,27 @@ export class AppController {
   public start(): void {
     this.menuManager.showMainMenu();
     console.log('Air Hockey application started');
+  }
+
+  // Cleanup and disposal
+  public dispose(): void {
+    if (this.disposed) return;
+    
+    try {
+      // Remove event listeners
+      document.removeEventListener('keydown', this.keydownHandler);
+      this.canvas.removeEventListener('click', this.clickHandler);
+      
+      // Dispose game input manager
+      if (this.gameInputManager) {
+        this.gameInputManager.dispose();
+        this.gameInputManager = null;
+      }
+      
+      this.disposed = true;
+      console.log('AppController disposed');
+    } catch (error) {
+      console.error('Error during AppController disposal:', error);
+    }
   }
 }

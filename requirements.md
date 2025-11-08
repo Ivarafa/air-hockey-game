@@ -446,7 +446,7 @@
   - Large text (titles): 24px bold
   - Medium text (UI elements): 16px normal
   - Small text (details): 12px normal
-  - Score display: 32px bold
+  - Score display: 24px bold for player names, 28px bold for score numbers
 - [ ] Text alignment: Left-aligned by default, center for titles and scores
 
 ### Game Field Visual Elements
@@ -465,9 +465,10 @@
 
 ### UI Layout & Positioning
 - [ ] Score display:
-  - Position: Top center of canvas (x=400, y=25)
-  - Format: "PLAYER 1: X - Y :PLAYER 2" 
-  - Large, bold monospace font for clarity
+  - Position: Centered above the game canvas (outside canvas area)
+  - Format: "Player 1 X - Y Player 2" with player names in darker background sections
+  - Layout: Three-section horizontal bar (Player 1 name | Score numbers | Player 2 name)
+  - Styling: Large, bold monospace font with contrasting backgrounds for readability
 - [ ] Game mode indicator:
   - Position: Top left corner (x=10, y=20)
   - Format: "MODE: [Player vs Player | Player vs API | API vs API]"
