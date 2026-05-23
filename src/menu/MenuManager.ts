@@ -1,4 +1,4 @@
-import type { MenuOption, MenuState, GameMode } from '../types';
+import type { MenuOption, MenuState, GameMode, LobbyStatus } from '../types';
 import { MenuRenderer } from './MenuRenderer';
 
 // Reflection: MenuManager follows SRP by handling menu state and navigation logic.
@@ -12,6 +12,9 @@ export class MenuManager {
   private onStartGame?: (mode: GameMode) => void;
   private onResumeGame?: () => void;
   private onReturnToMenu?: () => void;
+  private onLobbyStart?: () => void;
+  private lobbyMode: GameMode = 'player-vs-api';
+  private lobbyStatus: LobbyStatus = { player1Connected: false, player2Connected: false };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new MenuRenderer(canvas);
@@ -22,10 +25,12 @@ export class MenuManager {
     onStartGame?: (mode: GameMode) => void;
     onResumeGame?: () => void;
     onReturnToMenu?: () => void;
+    onLobbyStart?: () => void;
   }): void {
     this.onStartGame = callbacks.onStartGame;
     this.onResumeGame = callbacks.onResumeGame;
     this.onReturnToMenu = callbacks.onReturnToMenu;
+    this.onLobbyStart = callbacks.onLobbyStart;
   }
 
   // Get main menu options
@@ -115,6 +120,17 @@ export class MenuManager {
     this.selectedIndex = 0;
   }
 
+  public showLobby(mode: GameMode, lobbyStatus: LobbyStatus): void {
+    this.currentMenu = 'lobby';
+    this.selectedIndex = 0;
+    this.lobbyMode = mode;
+    this.lobbyStatus = { ...lobbyStatus };
+  }
+
+  public updateLobbyStatus(status: LobbyStatus): void {
+    this.lobbyStatus = { ...status };
+  }
+
   public returnToMainMenu(): void {
     this.showMainMenu();
   }
@@ -127,6 +143,7 @@ export class MenuManager {
       case 'pause':
         return this.getPauseMenuOptions();
       case 'instructions':
+      case 'lobby':
         return [];
       default:
         return [];
@@ -145,6 +162,27 @@ export class MenuManager {
       case 'instructions':
         this.renderer.drawInstructions();
         break;
+      case 'lobby':
+        this.renderer.drawLobby(this.lobbyMode, this.lobbyStatus, this.canStartLobby());
+        break;
+    }
+  }
+
+  // Check if lobby has all required connections
+  private canStartLobby(): boolean {
+    if (this.lobbyMode === 'api-vs-api') {
+      return this.lobbyStatus.player1Connected && this.lobbyStatus.player2Connected;
+    }
+    if (this.lobbyMode === 'player-vs-api') {
+      return this.lobbyStatus.player2Connected;
+    }
+    return false;
+  }
+
+  // Handle lobby start game button
+  public triggerLobbyStart(): void {
+    if (this.canStartLobby()) {
+      this.onLobbyStart?.();
     }
   }
 

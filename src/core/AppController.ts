@@ -3,6 +3,7 @@ import { GAME_CONFIG } from '../types';
 import { Game } from '../core/Game';
 import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
+import { WebSocketManager } from './WebSocketManager';
 
 // Reflection: AppController serves as the main orchestrator, managing transitions
 // between menu and game states. It follows the Single Responsibility Principle
@@ -13,6 +14,7 @@ export class AppController {
   private game: Game;
   private menuManager: MenuManager;
   private gameInputManager: InputManager | null = null;
+  private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
   
   // Event listener cleanup
@@ -37,7 +39,8 @@ export class AppController {
     this.menuManager.setCallbacks({
       onStartGame: (mode: GameMode) => this.startGame(mode),
       onResumeGame: () => this.resumeGame(),
-      onReturnToMenu: () => this.returnToMainMenu()
+      onReturnToMenu: () => this.returnToMainMenu(),
+      onLobbyStart: () => this.launchApiGame(),
     });
   }
 
@@ -76,6 +79,13 @@ export class AppController {
   }
 
   private handleMenuInput(event: KeyboardEvent): void {
+    // ESC in lobby returns to main menu
+    if (event.code === 'Escape' && this.menuManager.getCurrentMenu() === 'lobby') {
+      event.preventDefault();
+      this.returnToMainMenu();
+      return;
+    }
+
     switch (event.code) {
       case 'ArrowUp':
       case 'KeyW':
@@ -143,17 +153,23 @@ export class AppController {
 
   private handleMenuClick(event: MouseEvent): void {
     try {
-      // Simple click-to-select implementation
       const rect = this.canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      
+
       if (this.menuManager.getCurrentMenu() === 'main') {
         const optionIndex = Math.floor((y - GAME_CONFIG.MENU.MAIN_MENU_START_Y) / GAME_CONFIG.MENU.MAIN_MENU_OPTION_HEIGHT);
-        
         if (optionIndex >= 0 && optionIndex < GAME_CONFIG.MENU.MAIN_MENU_OPTION_COUNT) {
-          // Set the selected index and select the option
           this.menuManager.setSelectedIndex(optionIndex);
           this.menuManager.selectOption();
+        }
+      } else if (this.menuManager.getCurrentMenu() === 'lobby') {
+        const btnX = this.canvas.width / 2;
+        const btnHalfW = GAME_CONFIG.MENU.LOBBY_START_BTN_WIDTH / 2;
+        const btnY = GAME_CONFIG.MENU.LOBBY_START_BTN_Y;
+        const btnH = GAME_CONFIG.MENU.LOBBY_START_BTN_HEIGHT;
+        if (x >= btnX - btnHalfW && x <= btnX + btnHalfW && y >= btnY && y <= btnY + btnH) {
+          this.menuManager.triggerLobbyStart();
         }
       }
     } catch (error) {
@@ -186,23 +202,52 @@ export class AppController {
 
   // Game state management
   private startGame(mode: GameMode): void {
+    if (mode === 'player-vs-player') {
+      this.launchGame(mode);
+    } else {
+      this.enterLobby(mode);
+    }
+  }
+
+  // Show the API lobby / waiting screen and open WebSocket connection
+  private enterLobby(mode: GameMode): void {
+    this.wsManager?.disconnect();
+    this.wsManager = new WebSocketManager(mode, {
+      onAiConnected: (_playerId) => {
+        if (this.wsManager) this.menuManager.updateLobbyStatus(this.wsManager.getLobbyStatus());
+      },
+      onAiDisconnected: (_playerId) => {
+        if (this.wsManager) this.menuManager.updateLobbyStatus(this.wsManager.getLobbyStatus());
+      },
+      onAiActions: (playerId, actions) => {
+        this.game.applyApiActions(playerId, actions);
+      },
+    });
+    this.wsManager.connect();
+    this.menuManager.showLobby(mode, this.wsManager.getLobbyStatus());
+  }
+
+  // Called when game master clicks "Start Game" in the lobby
+  private launchApiGame(): void {
+    if (!this.wsManager?.isReadyToStart()) return;
+    const mode = this.wsManager.getMode();
+    this.launchGame(mode);
+    this.wsManager.sendStartGame(this.game.getSerializableState());
+  }
+
+  // Actual game start: create Game, wire InputManager
+  private launchGame(mode: GameMode): void {
     try {
       this.currentState = 'game';
-      
-      // Dispose old game input manager if exists
+
       if (this.gameInputManager) {
         this.gameInputManager.dispose();
       }
-      
-      // Create new game instance to reset everything (score, positions, etc.)
-      this.game = new Game(this.canvas);
-      
-      // Initialize game input manager when starting game
-      this.gameInputManager = new InputManager(this.game);
-      
-      // For now, all modes start the same way (Player vs Player)
-      // API modes will be implemented in Phase 3
-      console.log(`Starting game in ${mode} mode`);
+
+      this.game = new Game(this.canvas, mode);
+      this.gameInputManager = new InputManager(this.game, mode);
+
+      console.log(`Game started in ${mode} mode`);
     } catch (error) {
       console.error('Error starting game:', error);
       this.returnToMainMenu();
@@ -220,6 +265,8 @@ export class AppController {
 
   private returnToMainMenu(): void {
     this.currentState = 'menu';
+    this.wsManager?.disconnect();
+    this.wsManager = null;
     this.menuManager.showMainMenu();
   }
 
@@ -229,6 +276,11 @@ export class AppController {
   public update(currentTime: number): void {
     if (this.currentState === 'game') {
       this.game.update(currentTime);
+
+      // Broadcast game state to connected AIs every frame
+      if (this.wsManager && this.game.getGameState() === 'ongoing') {
+        this.wsManager.sendGameState(this.game.getSerializableState());
+      }
     }
   }
 
@@ -279,7 +331,10 @@ export class AppController {
         this.gameInputManager.dispose();
         this.gameInputManager = null;
       }
-      
+
+      this.wsManager?.disconnect();
+      this.wsManager = null;
+
       this.disposed = true;
       console.log('AppController disposed');
     } catch (error) {

@@ -1,4 +1,4 @@
-import type { GameState, Bounds } from '../types';
+import type { GameState, GameMode, GameAction, Bounds, SerializableGameState } from '../types';
 import { GAME_CONFIG } from '../types';
 import { Renderer } from './Renderer';
 import { Player } from '../entities/Player';
@@ -19,8 +19,11 @@ export class Game {
   private gameState: GameState = 'ongoing';
   private score = { player1: 0, player2: 0 };
   private lastTime = 0;
+  private frameNumber = 0;
+  private readonly mode: GameMode;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, mode: GameMode = 'player-vs-player') {
+    this.mode = mode;
     this.renderer = new Renderer(canvas);
     this.collisionSystem = new CollisionSystem();
     
@@ -67,6 +70,8 @@ export class Game {
 
         // Check for goals
         this.checkGoals();
+
+        this.frameNumber++;
       }
     } catch (error) {
       console.error('Error in game update:', error);
@@ -178,5 +183,73 @@ export class Game {
     } else if (this.gameState === 'paused') {
       this.gameState = 'ongoing';
     }
+  }
+
+  public getMode(): GameMode {
+    return this.mode;
+  }
+
+  // Apply actions from an external AI (via WebSocket) to a player
+  public applyApiActions(playerId: 1 | 2, actions: GameAction[]): void {
+    const player = playerId === 1 ? this.player1 : this.player2;
+    player.setActions(actions);
+  }
+
+  // Return a JSON-serializable snapshot of the game state (broadcast to AIs)
+  public getSerializableState(): SerializableGameState {
+    return {
+      players: [
+        {
+          id: 1,
+          x: this.player1.position.x,
+          y: this.player1.position.y,
+          vx: this.player1.velocity.x,
+          vy: this.player1.velocity.y,
+          bounds: { ...this.player1.bounds },
+          activeActions: this.player1.getActiveActions(),
+        },
+        {
+          id: 2,
+          x: this.player2.position.x,
+          y: this.player2.position.y,
+          vx: this.player2.velocity.x,
+          vy: this.player2.velocity.y,
+          bounds: { ...this.player2.bounds },
+          activeActions: this.player2.getActiveActions(),
+        },
+      ],
+      puck: {
+        x: this.puck.position.x,
+        y: this.puck.position.y,
+        vx: this.puck.velocity.x,
+        vy: this.puck.velocity.y,
+      },
+      score: { ...this.score },
+      gameState: this.gameState,
+      timestamp: Date.now(),
+      frameNumber: this.frameNumber,
+      fieldBounds: {
+        left: GAME_CONFIG.FIELD_MARGIN,
+        right: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
+        top: GAME_CONFIG.FIELD_MARGIN,
+        bottom: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT,
+      },
+      goals: {
+        player1: {
+          goalLine: {
+            x: GAME_CONFIG.FIELD_MARGIN,
+            y1: GAME_CONFIG.GOAL_OPENING_Y_START,
+            y2: GAME_CONFIG.GOAL_OPENING_Y_END,
+          },
+        },
+        player2: {
+          goalLine: {
+            x: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
+            y1: GAME_CONFIG.GOAL_OPENING_Y_START,
+            y2: GAME_CONFIG.GOAL_OPENING_Y_END,
+          },
+        },
+      },
+    };
   }
 }

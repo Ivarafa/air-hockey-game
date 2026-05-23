@@ -57,6 +57,10 @@ export const GAME_CONFIG = {
     
     SCORE_DISPLAY_MIN_WIDTH: 400,
     SCORE_DISPLAY_GAP: 20,
+
+    LOBBY_START_BTN_WIDTH: 240,
+    LOBBY_START_BTN_HEIGHT: 44,
+    LOBBY_START_BTN_Y: 390,
   },
   
   // Performance constants
@@ -90,10 +94,39 @@ export type AppState = 'menu' | 'game';
 export type GameMode = 'player-vs-player' | 'player-vs-api' | 'api-vs-api';
 
 // Menu types
-export type MenuState = 'main' | 'instructions' | 'pause';
+export type MenuState = 'main' | 'instructions' | 'pause' | 'lobby';
 
 export interface MenuOption {
   id: string;
   label: string;
   action: () => void;
+}
+
+// Lobby / WebSocket connection status
+export interface LobbyStatus {
+  player1Connected: boolean;
+  player2Connected: boolean;
+}
+
+// Serializable game state sent over WebSocket
+export interface SerializableGameState {
+  players: Array<{
+    id: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    bounds: { minX: number; maxX: number; minY: number; maxY: number };
+    activeActions: GameAction[];
+  }>;
+  puck: { x: number; y: number; vx: number; vy: number };
+  score: { player1: number; player2: number };
+  gameState: GameState;
+  timestamp: number;
+  frameNumber: number;
+  fieldBounds: { left: number; right: number; top: number; bottom: number };
+  goals: {
+    player1: { goalLine: { x: number; y1: number; y2: number } };
+    player2: { goalLine: { x: number; y1: number; y2: number } };
+  };
 }

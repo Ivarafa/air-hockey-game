@@ -1,4 +1,4 @@
-import type { GameAction } from '../types';
+import type { GameAction, GameMode } from '../types';
 import type { Game } from '../core/Game';
 
 // Reflection: InputManager follows SRP by handling only input events and
@@ -9,6 +9,7 @@ export class InputManager {
   private keyState: Map<string, boolean> = new Map();
   private game: Game;
   private disposed = false;
+  private readonly mode: GameMode;
   
   // Event handler references for cleanup
   private keyDownHandler: (event: KeyboardEvent) => void;
@@ -31,8 +32,9 @@ export class InputManager {
     'ArrowRight': { player: 2, action: 'right' as GameAction }
   };
 
-  constructor(game: Game) {
+  constructor(game: Game, mode: GameMode = 'player-vs-player') {
     this.game = game;
+    this.mode = mode;
     
     // Initialize event handlers
     this.keyDownHandler = this.handleKeyDown.bind(this);
@@ -95,6 +97,10 @@ export class InputManager {
   private processKeyChange(key: string, isPressed: boolean): void {
     const mapping = this.keyMappings[key];
     if (!mapping) return;
+
+    // Skip keyboard input for AI-controlled player slots
+    if (mapping.player === 2 && this.mode !== 'player-vs-player') return;
+    if (mapping.player === 1 && this.mode === 'api-vs-api') return;
 
     // Handle player actions
     const player = mapping.player === 1 ? this.game.getPlayer1() : this.game.getPlayer2();
