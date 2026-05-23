@@ -104,9 +104,22 @@ export class Game {
       this.collisionSystem.resolveCollision(this.player1, this.player2, paddleCollision);
     }
 
-    const puckWallCollision = this.collisionSystem.checkWallCollision(this.puck);
-    if (puckWallCollision.hasCollision) {
-      this.collisionSystem.resolveWallCollision(this.puck, puckWallCollision);
+    // Wall resolution — handles corners in a single pass.
+    this.collisionSystem.resolveAllWallCollisions(this.puck);
+
+    // Second paddle-puck pass: wall resolution may have pushed the puck back into a paddle.
+    // If still overlapping, the puck is wall-constrained — stop the paddle from driving further.
+    for (const paddle of [this.player1, this.player2]) {
+      const col = this.collisionSystem.checkCircleCollision(this.puck, paddle);
+      if (col.hasCollision && col.normal) {
+        this.collisionSystem.resolvePuckPaddleCollision(this.puck, paddle, col);
+        // col.normal points from puck → paddle; dot < 0 means paddle is moving toward puck
+        const dot = paddle.velocity.x * col.normal.x + paddle.velocity.y * col.normal.y;
+        if (dot < 0) {
+          paddle.velocity.x -= dot * col.normal.x;
+          paddle.velocity.y -= dot * col.normal.y;
+        }
+      }
     }
   }
 

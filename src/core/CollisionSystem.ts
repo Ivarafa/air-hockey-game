@@ -159,10 +159,10 @@ export class CollisionSystem {
       return;
     }
 
-    // Separate entities - only move puck away from paddle
-    const separation = collision.penetration / 2;
-    puck.position.x -= collision.normal.x * separation * 2; // Puck moves the full separation distance
-    // Paddle position unchanged (infinite mass)
+    // Separate entities - only move puck away from paddle (paddle has infinite mass)
+    const separation = collision.penetration;
+    puck.position.x -= collision.normal.x * separation;
+    puck.position.y -= collision.normal.y * separation;
 
     // Calculate relative velocity (same as paddle-paddle collision)
     const relativeVelocity: Vector2D = {
@@ -196,18 +196,46 @@ export class CollisionSystem {
       return;
     }
 
-    // Move entity out of wall
     entity.position.x += collision.normal.x * collision.penetration;
     entity.position.y += collision.normal.y * collision.penetration;
 
-    // Reflect velocity (perfect elastic collision with wall)
     const velocityAlongNormal = entity.velocity.x * collision.normal.x + entity.velocity.y * collision.normal.y;
     entity.velocity.x -= 2 * velocityAlongNormal * collision.normal.x;
     entity.velocity.y -= 2 * velocityAlongNormal * collision.normal.y;
 
-    // Apply energy loss
     const restitution = 0.95;
     entity.velocity.x *= restitution;
     entity.velocity.y *= restitution;
+  }
+
+  // Resolve all wall collisions in a single pass, handling corners correctly.
+  // Checks x-axis and y-axis independently so neither axis is resolved twice.
+  public resolveAllWallCollisions(entity: Entity): void {
+    const margin = GAME_CONFIG.FIELD_MARGIN;
+    const r = entity.radius;
+    const restitution = 0.95;
+    const inGoalOpening =
+      entity.position.y >= GAME_CONFIG.GOAL_OPENING_Y_START &&
+      entity.position.y <= GAME_CONFIG.GOAL_OPENING_Y_END;
+
+    // X-axis walls (skip if the entity is in a goal opening)
+    if (!inGoalOpening) {
+      if (entity.position.x - r < margin) {
+        entity.position.x = margin + r;
+        if (entity.velocity.x < 0) entity.velocity.x = -entity.velocity.x * restitution;
+      } else if (entity.position.x + r > margin + GAME_CONFIG.FIELD_WIDTH) {
+        entity.position.x = margin + GAME_CONFIG.FIELD_WIDTH - r;
+        if (entity.velocity.x > 0) entity.velocity.x = -entity.velocity.x * restitution;
+      }
+    }
+
+    // Y-axis walls (always applied)
+    if (entity.position.y - r < margin) {
+      entity.position.y = margin + r;
+      if (entity.velocity.y < 0) entity.velocity.y = -entity.velocity.y * restitution;
+    } else if (entity.position.y + r > margin + GAME_CONFIG.FIELD_HEIGHT) {
+      entity.position.y = margin + GAME_CONFIG.FIELD_HEIGHT - r;
+      if (entity.velocity.y > 0) entity.velocity.y = -entity.velocity.y * restitution;
+    }
   }
 }
