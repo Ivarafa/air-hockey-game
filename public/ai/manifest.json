@@ -1,0 +1,22 @@
+[
+  {
+    "name": "The Chaser",
+    "description": "Always moves directly toward the puck",
+    "file": "./ai/chaser.js"
+  },
+  {
+    "name": "Copilot's Best",
+    "description": "Predictive interception with wall bounce simulation, physics-aware braking, and offensive aiming",
+    "file": "./ai/copilots-best.js"
+  },
+  {
+    "name": "Striker",
+    "description": "Chases the puck on its own side; waits in the center when the puck moves away",
+    "file": "./ai/striker.js"
+  },
+  {
+    "name": "Template",
+    "description": "Starter AI — copy this file to build your own",
+    "file": "./ai/template.js"
+  }
+]

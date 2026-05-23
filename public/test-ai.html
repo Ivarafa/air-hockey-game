@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Air Hockey — AI Test Client</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: monospace;
+      background: #0d1117;
+      color: #e6edf3;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+      max-width: 700px;
+    }
+
+    h1 {
+      font-size: 1rem;
+      color: #8b949e;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    section {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    section h2 {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #8b949e;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 8px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #30363d;
+      flex-shrink: 0;
+    }
+    .dot.connected { background: #3fb950; }
+    .dot.waiting   { background: #d29922; animation: pulse 1s infinite; }
+    .dot.error     { background: #f85149; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 12px;
+      font-size: 0.8rem;
+      color: #8b949e;
+    }
+    .meta span:nth-child(odd) { color: #8b949e; }
+    .meta span:nth-child(even) { color: #e6edf3; font-weight: bold; }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .state-card {
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .state-card h3 {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8b949e;
+      margin-bottom: 6px;
+    }
+
+    .state-card .row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      line-height: 1.6;
+    }
+
+    .state-card .row span:first-child { color: #8b949e; }
+    .state-card .val { color: #79c0ff; }
+
+    .score { font-size: 1.4rem; font-weight: bold; text-align: center; letter-spacing: 0.15em; }
+    .score .sep { color: #30363d; margin: 0 8px; }
+
+    .game-status-badge {
+      text-align: center;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #21262d;
+      color: #8b949e;
+      width: fit-content;
+      margin: 0 auto;
+    }
+    .game-status-badge.ongoing { background: #1a3a1a; color: #3fb950; }
+    .game-status-badge.paused  { background: #3a3a1a; color: #d29922; }
+    .game-status-badge.done    { background: #3a1a1a; color: #f85149; }
+
+    .ai-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .ai-btn {
+      padding: 14px 12px;
+      border: 2px solid #30363d;
+      border-radius: 8px;
+      background: #0d1117;
+      color: #8b949e;
+      font-family: monospace;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.1s, border-color 0.1s, color 0.1s;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ai-btn .ai-name { font-size: 0.9rem; color: #e6edf3; }
+    .ai-btn .ai-desc { font-size: 0.7rem; color: #8b949e; font-weight: normal; }
+
+    .ai-btn:hover { border-color: #58a6ff; }
+
+    .ai-btn.active {
+      background: #0d2044;
+      border-color: #58a6ff;
+    }
+    .ai-btn.active .ai-name { color: #79c0ff; }
+
+    .no-ai {
+      font-size: 0.8rem;
+      color: #30363d;
+      padding: 4px 0;
+    }
+
+    .log {
+      font-size: 0.75rem;
+      color: #8b949e;
+      max-height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .log .entry { display: flex; gap: 8px; }
+    .log .ts    { color: #30363d; flex-shrink: 0; }
+    .log .in    { color: #3fb950; }
+    .log .out   { color: #58a6ff; }
+    .log .warn  { color: #d29922; }
+    .log .err   { color: #f85149; }
+
+    #connect-btn {
+      padding: 8px 16px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e6edf3;
+      font-family: monospace;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    #connect-btn:hover { background: #30363d; }
+
+    .empty { color: #30363d; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>Air Hockey — AI Test Client</h1>
+
+  <!-- Connection -->
+  <section>
+    <h2>Connection</h2>
+    <div class="status-row">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">Disconnected</span>
+      <button id="connect-btn" style="margin-left:auto">Connect</button>
+    </div>
+    <div class="meta" id="meta" style="display:none">
+      <span>Player</span>     <span id="meta-player">—</span>
+      <span>Connection ID</span> <span id="meta-connid">—</span>
+      <span>Frames rx</span>  <span id="meta-frames">0</span>
+    </div>
+  </section>
+
+  <!-- Game State -->
+  <section>
+    <h2>Game State</h2>
+    <div id="state-empty" class="empty">No state received yet.</div>
+    <div id="state-content" style="display:none; display:grid; gap:10px">
+      <div class="score">
+        <span id="score-p1">0</span>
+        <span class="sep">—</span>
+        <span id="score-p2">0</span>
+      </div>
+      <div class="game-status-badge" id="game-status">waiting</div>
+      <div class="state-grid">
+        <div class="state-card">
+          <h3>Puck</h3>
+          <div class="row"><span>x</span>  <span class="val" id="puck-x">—</span></div>
+          <div class="row"><span>y</span>  <span class="val" id="puck-y">—</span></div>
+          <div class="row"><span>vx</span> <span class="val" id="puck-vx">—</span></div>
+          <div class="row"><span>vy</span> <span class="val" id="puck-vy">—</span></div>
+        </div>
+        <div class="state-card">
+          <h3>Player 1</h3>
+          <div class="row"><span>x</span>  <span class="val" id="p1-x">—</span></div>
+          <div class="row"><span>y</span>  <span class="val" id="p1-y">—</span></div>
+          <div class="row"><span>vx</span> <span class="val" id="p1-vx">—</span></div>
+          <div class="row"><span>vy</span> <span class="val" id="p1-vy">—</span></div>
+        </div>
+        <div class="state-card">
+          <h3>Player 2</h3>
+          <div class="row"><span>x</span>  <span class="val" id="p2-x">—</span></div>
+          <div class="row"><span>y</span>  <span class="val" id="p2-y">—</span></div>
+          <div class="row"><span>vx</span> <span class="val" id="p2-vx">—</span></div>
+          <div class="row"><span>vy</span> <span class="val" id="p2-vy">—</span></div>
+        </div>
+        <div class="state-card">
+          <h3>Frame</h3>
+          <div class="row"><span>frame #</span> <span class="val" id="frame-num">—</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI Selection -->
+  <section>
+    <h2>AI</h2>
+    <div class="no-ai" id="ai-none-msg">No AI active — select one below to start sending actions.</div>
+    <div class="ai-grid" id="ai-grid"></div>
+  </section>
+
+  <!-- Log -->
+  <section>
+    <h2>Log</h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <script type="module">
+    const WS_URL = 'ws://localhost:8080';
+
+    let ws = null;
+    let connectionId = null;
+    let playerId = null;
+    let frameCount = 0;
+    let activeAi = null;
+    let activeAiGetActions = null;
+
+    // --- DOM refs ---
+    const statusDot  = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const metaEl     = document.getElementById('meta');
+    const connectBtn = document.getElementById('connect-btn');
+    const stateEmpty   = document.getElementById('state-empty');
+    const stateContent = document.getElementById('state-content');
+    const logEl      = document.getElementById('log');
+
+    // --- Connect / Disconnect ---
+    connectBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      } else {
+        connect();
+      }
+    });
+
+    function connect() {
+      setStatus('waiting', 'Connecting…');
+      connectBtn.textContent = 'Disconnect';
+
+      ws = new WebSocket(WS_URL);
+
+      ws.addEventListener('open', () => {
+        setStatus('waiting', 'Connected — waiting for handshake…');
+        ws.send(JSON.stringify({ type: 'aiConnect' }));
+        addLog('out', 'Sent aiConnect');
+      });
+
+      ws.addEventListener('message', ({ data }) => {
+        let msg;
+        try { msg = JSON.parse(data); }
+        catch { addLog('warn', `Non-JSON: ${data}`); return; }
+        handleMessage(msg);
+      });
+
+      ws.addEventListener('close', () => {
+        setStatus('', 'Disconnected');
+        connectBtn.textContent = 'Connect';
+        connectionId = null;
+        playerId = null;
+        metaEl.style.display = 'none';
+        addLog('warn', 'Connection closed');
+      });
+
+      ws.addEventListener('error', () => {
+        setStatus('error', 'Connection error');
+        addLog('err', 'WebSocket error');
+      });
+    }
+
+    function handleMessage(msg) {
+      switch (msg.type) {
+        case 'connected':
+        case 'reassigned':
+          connectionId = msg.connectionId;
+          playerId = msg.playerId;
+          setStatus('connected', `Connected as Player ${playerId}`);
+          document.getElementById('meta-player').textContent = playerId;
+          document.getElementById('meta-connid').textContent = connectionId;
+          metaEl.style.display = 'grid';
+          addLog('in', `${msg.type} → Player ${playerId}`);
+          break;
+
+        case 'gameStart':
+          addLog('in', 'Game started');
+          if (msg.gameState) updateStateUI(msg.gameState);
+          break;
+
+        case 'gameState':
+          frameCount++;
+          document.getElementById('meta-frames').textContent = frameCount;
+          updateStateUI(msg);
+          sendAiActions(msg);
+          break;
+
+        case 'aiConnected':
+          addLog('in', `AI connected on slot ${msg.playerId}`);
+          break;
+
+        case 'aiDisconnected':
+          addLog('warn', `AI disconnected from slot ${msg.playerId}`);
+          break;
+
+        default:
+          addLog('in', JSON.stringify(msg));
+      }
+    }
+
+    function sendAiActions(gameState) {
+      if (!ws || ws.readyState !== WebSocket.OPEN || !connectionId) return;
+      if (!activeAiGetActions) return;
+
+      let actions = [];
+      try {
+        actions = activeAiGetActions(gameState, playerId) ?? [];
+      } catch (err) {
+        addLog('err', `AI error: ${err.message}`);
+      }
+
+      ws.send(JSON.stringify({ type: 'actions', connectionId, actions, timestamp: Date.now() }));
+    }
+
+    // --- Load AI manifest and build buttons ---
+    async function loadAiButtons() {
+      let manifest;
+      try {
+        const res = await fetch('./ai/manifest.json');
+        manifest = await res.json();
+      } catch {
+        addLog('err', 'Could not load ai/manifest.json — run npm run ai:manifest');
+        return;
+      }
+
+      const grid = document.getElementById('ai-grid');
+      for (const entry of manifest) {
+        const btn = document.createElement('button');
+        btn.className = 'ai-btn';
+        btn.dataset.ai = entry.file;
+        btn.dataset.file = entry.file;
+        btn.innerHTML = `<span class="ai-name">${escHtml(entry.name)}</span><span class="ai-desc">${escHtml(entry.description)}</span>`;
+        btn.addEventListener('click', () => onAiButtonClick(btn));
+        grid.appendChild(btn);
+      }
+    }
+
+    async function onAiButtonClick(btn) {
+      const file = btn.dataset.file;
+
+      if (activeAi === file) {
+        activeAi = null;
+        activeAiGetActions = null;
+        btn.classList.remove('active');
+        document.getElementById('ai-none-msg').style.display = 'block';
+        addLog('warn', 'AI deactivated');
+        return;
+      }
+
+      document.querySelectorAll('.ai-btn').forEach(b => b.classList.remove('active'));
+
+      try {
+        const module = await import(file);
+        activeAiGetActions = module.getActions;
+        activeAi = file;
+        btn.classList.add('active');
+        document.getElementById('ai-none-msg').style.display = 'none';
+        addLog('out', `AI activated: ${btn.querySelector('.ai-name').textContent}`);
+      } catch (err) {
+        addLog('err', `Failed to load AI: ${err.message}`);
+      }
+    }
+
+    loadAiButtons();
+
+    // --- State UI ---
+    function updateStateUI(state) {
+      stateEmpty.style.display = 'none';
+      stateContent.style.display = 'grid';
+
+      const score = state.score ?? {};
+      document.getElementById('score-p1').textContent = score.player1 ?? '0';
+      document.getElementById('score-p2').textContent = score.player2 ?? '0';
+
+      const badge = document.getElementById('game-status');
+      badge.textContent = state.gameState ?? '—';
+      badge.className = `game-status-badge ${state.gameState ?? ''}`;
+
+      const puck = state.puck ?? {};
+      document.getElementById('puck-x').textContent  = fmt(puck.x);
+      document.getElementById('puck-y').textContent  = fmt(puck.y);
+      document.getElementById('puck-vx').textContent = fmt(puck.vx);
+      document.getElementById('puck-vy').textContent = fmt(puck.vy);
+
+      const players = state.players ?? [];
+      const p1 = players.find(p => p.id === 1) ?? {};
+      const p2 = players.find(p => p.id === 2) ?? {};
+
+      document.getElementById('p1-x').textContent  = fmt(p1.x);
+      document.getElementById('p1-y').textContent  = fmt(p1.y);
+      document.getElementById('p1-vx').textContent = fmt(p1.vx);
+      document.getElementById('p1-vy').textContent = fmt(p1.vy);
+
+      document.getElementById('p2-x').textContent  = fmt(p2.x);
+      document.getElementById('p2-y').textContent  = fmt(p2.y);
+      document.getElementById('p2-vx').textContent = fmt(p2.vx);
+      document.getElementById('p2-vy').textContent = fmt(p2.vy);
+
+      document.getElementById('frame-num').textContent = state.frameNumber ?? '—';
+    }
+
+    // --- Helpers ---
+    function setStatus(state, text) {
+      statusDot.className = `dot ${state}`;
+      statusText.textContent = text;
+    }
+
+    function addLog(type, text) {
+      const entry = document.createElement('div');
+      entry.className = 'entry';
+      const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      entry.innerHTML = `<span class="ts">${ts}</span><span class="${type}">${escHtml(text)}</span>`;
+      logEl.prepend(entry);
+      while (logEl.children.length > 50) logEl.removeChild(logEl.lastChild);
+    }
+
+    function fmt(n) {
+      return n != null ? Number(n).toFixed(1) : '—';
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // Auto-connect on load
+    connect();
+  </script>
+</body>
+</html>
