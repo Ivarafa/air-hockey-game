@@ -1,10 +1,5 @@
 import type { Vector2D } from '../types';
 
-// Reflection: I'm creating a base Entity class to follow DRY principles
-// for common properties like position and velocity. This follows the 
-// Single Responsibility Principle - each entity focuses on its specific behavior
-// while sharing common physics properties.
-
 export abstract class Entity {
   public position: Vector2D;
   public velocity: Vector2D;

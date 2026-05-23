@@ -10,9 +10,6 @@ export interface WebSocketCallbacks {
   onAiActions: (playerId: 1 | 2, actions: GameAction[]) => void;
 }
 
-// Reflection: WebSocketManager follows SRP — it handles only the browser-side
-// WebSocket connection to the relay server. The game and AppController react
-// to its callbacks; this class knows nothing about game logic.
 export class WebSocketManager {
   private ws: WebSocket | null = null;
   private status: WsConnectionStatus = 'disconnected';

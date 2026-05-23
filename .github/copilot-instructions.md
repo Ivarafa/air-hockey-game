@@ -68,6 +68,7 @@ class Puck {
 - Use enums for game constants (GameState, PlayerType, etc.)
 - Leverage union types for game events
 - Use generics sparingly - only when truly needed
+- write self-documenting code. No unnecessary comments
 
 ## Testing Approach
 - Write tests for game logic, not rendering

@@ -2,10 +2,6 @@ import type { Vector2D, GameAction, Bounds } from '../types';
 import { GAME_CONFIG } from '../types';
 import { Entity } from './Entity';
 
-// Reflection: Player class extends Entity and focuses solely on paddle behavior.
-// It handles action-based movement with normalized vector physics as specified
-// in requirements. The boundary enforcement is separate to follow SRP.
-
 export class Player extends Entity {
   public readonly id: number;
   public readonly color: string;

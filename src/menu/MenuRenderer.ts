@@ -1,10 +1,6 @@
 import type { MenuOption, GameMode, LobbyStatus } from '../types';
 import { GAME_CONFIG } from '../types';
 
-// Reflection: MenuRenderer follows SRP by handling only menu rendering.
-// It's separate from menu logic and game rendering, making it easy to
-// modify menu appearance without affecting other systems.
-
 export class MenuRenderer {
   private ctx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement;

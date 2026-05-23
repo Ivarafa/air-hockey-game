@@ -1,10 +1,6 @@
 import { GAME_CONFIG } from '../types';
 import { Entity } from './Entity';
 
-// Reflection: Puck class is simple and focused on puck-specific physics.
-// It handles minimum speed thresholds and puck-specific rendering.
-// Collision response is handled by a separate collision system to follow SRP.
-
 export class Puck extends Entity {
   constructor(x: number, y: number) {
     super(x, y, GAME_CONFIG.PUCK_RADIUS);

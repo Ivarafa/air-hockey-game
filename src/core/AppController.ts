@@ -5,10 +5,6 @@ import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
 import { WebSocketManager } from './WebSocketManager';
 
-// Reflection: AppController serves as the main orchestrator, managing transitions
-// between menu and game states. It follows the Single Responsibility Principle
-// by delegating specific tasks to Game and MenuManager while handling coordination.
-
 export class AppController {
   private canvas: HTMLCanvasElement;
   private game: Game;
@@ -17,7 +13,7 @@ export class AppController {
   private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
   
-  // Event listener cleanup
+  // Event listener references kept for removal on dispose
   private keydownHandler: (event: KeyboardEvent) => void;
   private clickHandler: (event: MouseEvent) => void;
   private disposed = false;
@@ -27,7 +23,6 @@ export class AppController {
     this.game = new Game(canvas);
     this.menuManager = new MenuManager(canvas);
     
-    // Initialize event handlers
     this.keydownHandler = this.handleKeyDown.bind(this);
     this.clickHandler = this.handleClick.bind(this);
     
@@ -45,7 +40,6 @@ export class AppController {
   }
 
   private setupInputHandling(): void {
-    // Add event listeners with proper cleanup support
     document.addEventListener('keydown', this.keydownHandler);
     this.canvas.addEventListener('click', this.clickHandler);
   }
@@ -122,13 +116,10 @@ export class AppController {
       return;
     }
 
-    // If game is paused, handle pause menu navigation
     if (this.game.getGameState() === 'paused') {
       this.handlePauseMenuInput(event);
       return;
     }
-    
-    // Other game input is handled by the existing InputManager when game is ongoing
   }
 
   private handlePauseMenuInput(event: KeyboardEvent): void {
@@ -179,11 +170,9 @@ export class AppController {
 
   private handlePauseMenuClick(event: MouseEvent): void {
     try {
-      // Simple click-to-select implementation for pause menu
       const rect = this.canvas.getBoundingClientRect();
       const y = event.clientY - rect.top;
       
-      // Calculate pause menu layout using constants
       const boxY = (this.canvas.height - GAME_CONFIG.MENU.PAUSE_MENU_HEIGHT) / 2;
       const startY = boxY + GAME_CONFIG.MENU.PAUSE_MENU_START_Y_OFFSET;
       const spacing = GAME_CONFIG.MENU.PAUSE_MENU_OPTION_HEIGHT;
@@ -191,7 +180,6 @@ export class AppController {
       const optionIndex = Math.floor((y - startY + GAME_CONFIG.MENU.PAUSE_MENU_OPTION_PADDING) / spacing);
       
       if (optionIndex >= 0 && optionIndex < GAME_CONFIG.MENU.PAUSE_MENU_OPTION_COUNT) {
-        // Set the selected index and select the option
         this.menuManager.setSelectedIndex(optionIndex);
         this.menuManager.selectOption();
       }
@@ -200,7 +188,6 @@ export class AppController {
     }
   }
 
-  // Game state management
   private startGame(mode: GameMode): void {
     if (mode === 'player-vs-player') {
       this.launchGame(mode);
@@ -209,7 +196,6 @@ export class AppController {
     }
   }
 
-  // Show the API lobby / waiting screen and open WebSocket connection
   private enterLobby(mode: GameMode): void {
     this.wsManager?.disconnect();
     this.wsManager = new WebSocketManager(mode, {
@@ -227,7 +213,6 @@ export class AppController {
     this.menuManager.showLobby(mode, this.wsManager.getLobbyStatus());
   }
 
-  // Called when game master clicks "Start Game" in the lobby
   private launchApiGame(): void {
     if (!this.wsManager?.isReadyToStart()) return;
     const mode = this.wsManager.getMode();
@@ -235,7 +220,6 @@ export class AppController {
     this.wsManager.sendStartGame(this.game.getSerializableState());
   }
 
-  // Actual game start: create Game, wire InputManager
   private launchGame(mode: GameMode): void {
     try {
       this.currentState = 'game';
@@ -272,38 +256,32 @@ export class AppController {
 
 
 
-  // Main update loop
   public update(currentTime: number): void {
     if (this.currentState === 'game') {
       this.game.update(currentTime);
 
-      // Broadcast game state to connected AIs every frame
       if (this.wsManager && this.game.getGameState() === 'ongoing') {
         this.wsManager.sendGameState(this.game.getSerializableState());
       }
     }
   }
 
-  // Main render loop
   public render(): void {
     if (this.currentState === 'menu') {
       this.menuManager.render();
     } else if (this.currentState === 'game') {
       this.game.render();
-      
-      // Show pause menu overlay if game is paused
+
       if (this.game.getGameState() === 'paused') {
-        this.menuManager.render(); // This will render the pause menu
+        this.menuManager.render();
       }
     }
   }
 
-  // Get current application state
   public getCurrentState(): AppState {
     return this.currentState;
   }
 
-  // Get current game score (only available when game is active)
   public getCurrentScore(): { player1: number; player2: number } | null {
     if (this.currentState === 'game') {
       return this.game.getScore();
@@ -311,34 +289,24 @@ export class AppController {
     return null;
   }
 
-  // Initialize the application
   public start(): void {
     this.menuManager.showMainMenu();
-    console.log('Air Hockey application started');
   }
 
-  // Cleanup and disposal
   public dispose(): void {
     if (this.disposed) return;
-    
-    try {
-      // Remove event listeners
-      document.removeEventListener('keydown', this.keydownHandler);
-      this.canvas.removeEventListener('click', this.clickHandler);
-      
-      // Dispose game input manager
-      if (this.gameInputManager) {
-        this.gameInputManager.dispose();
-        this.gameInputManager = null;
-      }
 
-      this.wsManager?.disconnect();
-      this.wsManager = null;
+    document.removeEventListener('keydown', this.keydownHandler);
+    this.canvas.removeEventListener('click', this.clickHandler);
 
-      this.disposed = true;
-      console.log('AppController disposed');
-    } catch (error) {
-      console.error('Error during AppController disposal:', error);
+    if (this.gameInputManager) {
+      this.gameInputManager.dispose();
+      this.gameInputManager = null;
     }
+
+    this.wsManager?.disconnect();
+    this.wsManager = null;
+    this.disposed = true;
   }
 }
+

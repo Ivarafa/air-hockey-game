@@ -1,10 +1,6 @@
 import type { MenuOption, MenuState, GameMode, LobbyStatus } from '../types';
 import { MenuRenderer } from './MenuRenderer';
 
-// Reflection: MenuManager follows SRP by handling menu state and navigation logic.
-// It delegates rendering to MenuRenderer and communicates with the main application
-// through callbacks, maintaining clean separation of concerns.
-
 export class MenuManager {
   private renderer: MenuRenderer;
   private currentMenu: MenuState = 'main';
@@ -168,7 +164,6 @@ export class MenuManager {
     }
   }
 
-  // Check if lobby has all required connections
   private canStartLobby(): boolean {
     if (this.lobbyMode === 'api-vs-api') {
       return this.lobbyStatus.player1Connected && this.lobbyStatus.player2Connected;
@@ -179,7 +174,6 @@ export class MenuManager {
     return false;
   }
 
-  // Handle lobby start game button
   public triggerLobbyStart(): void {
     if (this.canStartLobby()) {
       this.onLobbyStart?.();
