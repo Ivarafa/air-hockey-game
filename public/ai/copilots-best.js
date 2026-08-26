@@ -5,6 +5,12 @@ const PADDLE_RADIUS = 20;
 const PUCK_RADIUS   = 10;
 const CONTACT_DIST  = PADDLE_RADIUS + PUCK_RADIUS;
 const BASE_ACCEL    = 460;
+const PADDLE_MAX_SPEED = 230;
+// Overshoot target past contact point so axisInput never brakes during the swing.
+// Braking distance from max speed = v²/(2a) = 230²/920 ≈ 58px. 65px keeps paddle at full speed through impact.
+const SHOOT_THROUGH = 65;
+// Puck speed below this threshold triggers repositioning logic.
+const SLOW_PUCK_SPEED = 80;
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -186,8 +192,30 @@ export function getActions(gameState, playerId) {
       if (score > bestScore) { bestScore = score; best = opt; }
     }
 
-    targetX = clamp(best.aimX, me.bounds.minX, me.bounds.maxX);
-    targetY = clamp(best.aimY, me.bounds.minY, me.bounds.maxY);
+    // When the puck is slow and we are on the wrong side (between puck and opponent goal),
+    // navigate around without nudging the puck first.
+    // Phase 1: hold x, move y until lateral gap > CONTACT_DIST + PADDLE_RADIUS.
+    // Phase 2: lateral gap is safe — drive straight to aimX/aimY.
+    // Once behind the puck, onWrongSide flips and we transition to the SHOOT_THROUGH target.
+    const puckSpeed = Math.hypot(puck.vx, puck.vy);
+    const onWrongSide = playerId === 1 ? me.x > best.aimX : me.x < best.aimX;
+    const yClearance = CONTACT_DIST + PADDLE_RADIUS; // lateral gap needed to pass safely
+
+    if (puckSpeed < SLOW_PUCK_SPEED && onWrongSide) {
+      if (Math.abs(me.y - puck.y) > yClearance) {
+        // Phase 2: enough lateral gap — drive behind the puck
+        targetX = clamp(best.aimX, me.bounds.minX, me.bounds.maxX);
+        targetY = clamp(best.aimY, me.bounds.minY, me.bounds.maxY);
+      } else {
+        // Phase 1: move perpendicular first — go to whichever side we lean toward (default up)
+        const sideSign = me.y <= puck.y ? -1 : 1;
+        targetX = clamp(me.x, me.bounds.minX, me.bounds.maxX);
+        targetY = clamp(puck.y + sideSign * (yClearance + 5), me.bounds.minY, me.bounds.maxY);
+      }
+    } else {
+      targetX = clamp(best.aimX + best.dir.x * SHOOT_THROUGH, me.bounds.minX, me.bounds.maxX);
+      targetY = clamp(best.aimY + best.dir.y * SHOOT_THROUGH, me.bounds.minY, me.bounds.maxY);
+    }
 
     } // end corner else
 
