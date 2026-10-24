@@ -146,6 +146,7 @@
 ### Game Rules
 - [ ] Winning score: 7 points (first to 7 wins)
 - [ ] Target frame rate: 60 FPS
+  - Physics runs at a fixed 120 Hz timestep, independent of display frame rate
 - [ ] Match duration: No time limit (first to 7 wins)
 - [ ] Goal celebration: 2-second pause showing "GOAL!" message
 - [ ] After goal reset: Puck starts at center of the side that conceded the goal
@@ -203,7 +204,7 @@
   1. Goal pocket crossing (highest priority - ends play immediately when entering opening)
   2. Paddle collision (affects puck trajectory)  
   3. Wall collision (simple reflection, but not at goal openings)
-- [ ] Tunneling prevention: Continuous collision detection if speed > 15px/frame
+- [ ] Tunneling prevention: Fixed 120 Hz physics substeps keep puck movement at ≤ ~4.2px per step (max 500px/s), well below collider size, so fast pucks cannot skip past paddles or walls
 - [ ] Goal opening behavior: No collision detection at x = 50 (y = 240-360) and x = 750 (y = 240-360)
 - [ ] Realistic physics: Paddle movement direction and speed significantly affects puck trajectory
 
@@ -211,7 +212,7 @@
 
 ### Core Systems
 - [ ] Canvas-based 2D renderer
-- [ ] Game loop with consistent frame rate
+- [ ] Game loop with consistent frame rate (rendering per animation frame, physics in fixed-size steps)
 - [ ] Input manager for keyboard controls
 - [ ] Collision detection system
 - [ ] Physics engine (simple momentum-based)
@@ -257,7 +258,7 @@
 - [ ] Puck stuck in corner detection and resolution (gentle push toward center)
 - [ ] Puck-paddle overlap prevention (separate the puck to a valid non-overlapping position)
   - When squeezed between paddles or against a wall, separate the puck to the nearest position clear of both paddles and field walls; do not push it into another collider or move paddles to make room.
-- [ ] Paddle-paddle overlap prevention (separate paddles maintaining their last valid positions)
+- [ ] Paddle-paddle overlap prevention (separate paddles fully while keeping both within their movement bounds; if one is pinned against a boundary, the other moves)
 - [ ] High-speed collision accuracy (prevent puck tunneling through objects)
 - [ ] Boundary collision precision (prevent puck escaping field)
 - [ ] Goal post collision: Puck hitting goal post boundaries (y < 240 or y > 360) at x=50 or x=750 uses standard wall collision

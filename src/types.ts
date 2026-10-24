@@ -64,6 +64,8 @@ export const GAME_CONFIG = {
   },
   
   // Performance constants
+  // Fixed physics step for frame-rate independent, tunneling-resistant simulation
+  PHYSICS_TIMESTEP: 1 / 120,
   MAX_DELTA_TIME: 0.1, // Skip frames if delta > 100ms
   CANVAS_CONTEXT_ALPHA: false, // Disable alpha for performance
 } as const;

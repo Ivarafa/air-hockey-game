@@ -29,6 +29,65 @@ function expectClear(puck: Puck, ...paddles: Player[]): void {
   }
 }
 
+describe('paddle-paddle collision', () => {
+  const system = new CollisionSystem();
+  const player1Bounds = { ...bounds, maxX: GAME_CONFIG.CANVAS_WIDTH / 2 };
+  const player2Bounds = { ...bounds, minX: GAME_CONFIG.CANVAS_WIDTH / 2 };
+
+  function expectSeparatedWithinBounds(paddle1: Player, paddle2: Player): void {
+    expect(Math.hypot(paddle1.position.x - paddle2.position.x,
+      paddle1.position.y - paddle2.position.y))
+      .toBeGreaterThanOrEqual(paddle1.radius + paddle2.radius - 1e-6);
+    for (const paddle of [paddle1, paddle2]) {
+      expect(paddle.position.x).toBeGreaterThanOrEqual(paddle.bounds.minX);
+      expect(paddle.position.x).toBeLessThanOrEqual(paddle.bounds.maxX);
+      expect(paddle.position.y).toBeGreaterThanOrEqual(paddle.bounds.minY);
+      expect(paddle.position.y).toBeLessThanOrEqual(paddle.bounds.maxY);
+    }
+  }
+
+  it('bounces equal-mass paddles with 0.7 energy transfer', () => {
+    const paddle1 = new Player(1, 380, 300, player1Bounds);
+    const paddle2 = new Player(2, 419, 300, player2Bounds);
+    paddle1.velocity.x = 100;
+    paddle2.velocity.x = -100;
+
+    system.resolvePaddleCollision(paddle1, paddle2);
+
+    expect(paddle1.velocity.x).toBeCloseTo(-70);
+    expect(paddle2.velocity.x).toBeCloseTo(70);
+    expectSeparatedWithinBounds(paddle1, paddle2);
+  });
+
+  it('does not push a paddle through the top wall', () => {
+    const paddle1 = new Player(1, 390, 75, player1Bounds);
+    const paddle2 = new Player(2, 400, bounds.minY, player2Bounds);
+
+    system.resolvePaddleCollision(paddle1, paddle2);
+
+    expectSeparatedWithinBounds(paddle1, paddle2);
+  });
+
+  it('moves the free paddle when the other is pinned in a corner', () => {
+    const paddle1 = new Player(1, 400, bounds.minY, player1Bounds);
+    const paddle2 = new Player(2, 400, bounds.minY + 10, player2Bounds);
+
+    system.resolvePaddleCollision(paddle1, paddle2);
+
+    expect(paddle1.position).toEqual({ x: 400, y: bounds.minY });
+    expectSeparatedWithinBounds(paddle1, paddle2);
+  });
+
+  it('separates coincident paddles at the center line', () => {
+    const paddle1 = new Player(1, 400, 300, player1Bounds);
+    const paddle2 = new Player(2, 400, 300, player2Bounds);
+
+    system.resolvePaddleCollision(paddle1, paddle2);
+
+    expectSeparatedWithinBounds(paddle1, paddle2);
+  });
+});
+
 describe('puck contact resolution', () => {
   const system = new CollisionSystem();
 

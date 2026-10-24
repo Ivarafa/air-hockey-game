@@ -14,6 +14,7 @@ export class Game {
   private gameState: GameState = 'ongoing';
   private score = { player1: 0, player2: 0 };
   private lastTime = 0;
+  private accumulator = 0;
   private frameNumber = 0;
   private readonly mode: GameMode;
 
@@ -48,18 +49,30 @@ export class Game {
 
       if (deltaTime > GAME_CONFIG.MAX_DELTA_TIME) return;
 
-      if (this.gameState === 'ongoing') {
-        this.player1.update(deltaTime);
-        this.player2.update(deltaTime);
-        this.puck.update(deltaTime);
-
-        this.handleCollisions();
-        this.checkGoals();
-        this.frameNumber++;
+      if (this.gameState !== 'ongoing') {
+        this.accumulator = 0;
+        return;
       }
+
+      const step = GAME_CONFIG.PHYSICS_TIMESTEP;
+      this.accumulator += deltaTime;
+      // Epsilon absorbs floating-point drift from millisecond timestamps.
+      while (this.accumulator >= step - 1e-9 && this.gameState === 'ongoing') {
+        this.step(step);
+        this.accumulator -= step;
+      }
+      this.frameNumber++;
     } catch (error) {
       console.error('Error in game update:', error);
     }
+  }
+
+  private step(deltaTime: number): void {
+    this.player1.update(deltaTime);
+    this.player2.update(deltaTime);
+    this.puck.update(deltaTime);
+    this.handleCollisions();
+    this.checkGoals();
   }
 
   public render(): void {
@@ -80,6 +93,10 @@ export class Game {
     return this.player2;
   }
 
+  public getPuck(): Puck {
+    return this.puck;
+  }
+
   public getGameState(): GameState {
     return this.gameState;
   }
@@ -89,10 +106,7 @@ export class Game {
   }
 
   private handleCollisions(): void {
-    const paddleCollision = this.collisionSystem.checkCircleCollision(this.player1, this.player2);
-    if (paddleCollision.hasCollision) {
-      this.collisionSystem.resolveCollision(this.player1, this.player2, paddleCollision);
-    }
+    this.collisionSystem.resolvePaddleCollision(this.player1, this.player2);
 
     this.collisionSystem.resolveAllWallCollisions(this.puck);
     this.collisionSystem.resolvePuckContacts(this.puck, this.player1, this.player2);

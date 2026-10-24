@@ -1,6 +1,7 @@
 import type { Vector2D } from '../types';
 import { GAME_CONFIG } from '../types';
 import type { Entity } from '../entities/Entity';
+import type { Player } from '../entities/Player';
 
 // Reflection: CollisionSystem follows SRP by handling only collision detection
 // and response. It's separate from game logic and entity management.
@@ -118,39 +119,38 @@ export class CollisionSystem {
     return { goalScored: false, scoringPlayer: 0 };
   }
 
-  // Resolve collision by separating entities and applying physics response
-  public resolveCollision(entity1: Entity, entity2: Entity, collision: CollisionResult): void {
-    if (!collision.hasCollision || !collision.normal || collision.penetration === undefined) {
-      return;
+  // Equal-mass bounce, then separate while keeping both paddles inside their bounds.
+  public resolvePaddleCollision(paddle1: Player, paddle2: Player): void {
+    const collision = this.checkCircleCollision(paddle1, paddle2);
+    if (!collision.hasCollision || !collision.normal) return;
+
+    const normal = collision.normal;
+    const velocityAlongNormal =
+      (paddle2.velocity.x - paddle1.velocity.x) * normal.x +
+      (paddle2.velocity.y - paddle1.velocity.y) * normal.y;
+    if (velocityAlongNormal < 0) {
+      const restitution = 0.7;
+      const impulse = -(1 + restitution) * velocityAlongNormal / 2;
+      paddle1.velocity.x -= impulse * normal.x;
+      paddle1.velocity.y -= impulse * normal.y;
+      paddle2.velocity.x += impulse * normal.x;
+      paddle2.velocity.y += impulse * normal.y;
     }
 
-    // Separate entities
-    const separation = collision.penetration / 2;
-    entity1.position.x -= collision.normal.x * separation;
-    entity1.position.y -= collision.normal.y * separation;
-    entity2.position.x += collision.normal.x * separation;
-    entity2.position.y += collision.normal.y * separation;
-
-    // Calculate relative velocity
-    const relativeVelocity: Vector2D = {
-      x: entity2.velocity.x - entity1.velocity.x,
-      y: entity2.velocity.y - entity1.velocity.y
-    };
-
-    // Calculate relative velocity along collision normal
-    const velocityAlongNormal = relativeVelocity.x * collision.normal.x + relativeVelocity.y * collision.normal.y;
-
-    // Don't resolve if velocities are separating
-    if (velocityAlongNormal > 0) return;
-
-    // Apply collision response with energy transfer
-    const restitution = 0.85; // Energy transfer coefficient
-    const impulse = -(1 + restitution) * velocityAlongNormal / 2; // Assume equal mass
-
-    entity1.velocity.x -= impulse * collision.normal.x;
-    entity1.velocity.y -= impulse * collision.normal.y;
-    entity2.velocity.x += impulse * collision.normal.x;
-    entity2.velocity.y += impulse * collision.normal.y;
+    // Split the overlap evenly; whatever a paddle can't take because of its
+    // bounds is handed to the other paddle on the next pass.
+    let mover = paddle1;
+    let share = 0.5;
+    for (let pass = 0; pass < 4; pass++) {
+      const overlap = this.checkCircleCollision(paddle1, paddle2);
+      if (!overlap.hasCollision || !overlap.normal || overlap.penetration === undefined) return;
+      const direction = mover === paddle1 ? -1 : 1;
+      mover.position.x += direction * overlap.normal.x * overlap.penetration * share;
+      mover.position.y += direction * overlap.normal.y * overlap.penetration * share;
+      mover.clampToBounds();
+      mover = mover === paddle1 ? paddle2 : paddle1;
+      share = 1;
+    }
   }
 
   // Resolve puck-paddle collision without changing the paddle.

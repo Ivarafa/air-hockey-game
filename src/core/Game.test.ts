@@ -45,3 +45,46 @@ describe('simultaneous puck contacts', () => {
     },
   );
 });
+
+describe('fixed physics timestep', () => {
+  it('does not let a fast puck pass through a paddle during a slow frame', () => {
+    const game = createGame();
+    const puck = game.getPuck();
+    // Offset so the puck clips the paddle edge: a single 100ms step would jump past it.
+    puck.position.x = 580;
+    puck.position.y = 325;
+    puck.velocity.x = GAME_CONFIG.PUCK_MAX_SPEED;
+
+    game.update(GAME_CONFIG.MAX_DELTA_TIME * 1000);
+
+    expect(puck.velocity.y).toBeGreaterThan(100);
+    expectNoOverlaps(game);
+  });
+
+  it('produces the same simulation regardless of display frame rate', () => {
+    const simulate = (fps: number) => {
+      const game = createGame();
+      game.getPuck().velocity.x = 400;
+      game.getPuck().velocity.y = 250;
+      game.getPlayer1().setActions(['right', 'down']);
+      game.getPlayer2().setActions(['left', 'up']);
+      for (let frame = 1; frame <= fps * 2; frame++) {
+        game.update(frame * 1000 / fps);
+      }
+      const { players, puck, score } = game.getSerializableState();
+      return { players, puck, score };
+    };
+
+    const at30 = simulate(30);
+    for (const fps of [60, 144]) {
+      const result = simulate(fps);
+      expect(result.score).toEqual(at30.score);
+      expect(result.puck.x).toBeCloseTo(at30.puck.x, 6);
+      expect(result.puck.y).toBeCloseTo(at30.puck.y, 6);
+      result.players.forEach((player, i) => {
+        expect(player.x).toBeCloseTo(at30.players[i]!.x, 6);
+        expect(player.y).toBeCloseTo(at30.players[i]!.y, 6);
+      });
+    }
+  });
+});

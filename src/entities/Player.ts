@@ -68,8 +68,7 @@ export class Player extends Entity {
     return acceleration;
   }
 
-  // Enforce boundary constraints
-  private enforceBounds(): void {
+  public clampToBounds(): void {
     // Clamp position to bounds
     this.position.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, this.position.x));
     this.position.y = Math.max(this.bounds.minY, Math.min(this.bounds.maxY, this.position.y));
@@ -101,7 +100,7 @@ export class Player extends Entity {
     this.updatePosition(deltaTime);
 
     // Enforce boundary constraints
-    this.enforceBounds();
+    this.clampToBounds();
   }
 
   public render(ctx: CanvasRenderingContext2D): void {
