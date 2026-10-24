@@ -140,7 +140,7 @@
 - [ ] Minimum collision force: 20 pixels/second (prevents micro-bounces)
 - [ ] Puck boundary restrictions: 
   - Standard play area: x = 60-740, y = 60-540 (accounting for 10px radius)
-  - Goal areas: Puck can enter x = 40-90 (left goal), x = 710-760 (right goal) when y = 190-310
+  - Goal areas: Puck can enter x = 40-90 (left goal), x = 710-760 (right goal) when y = 240-360
   - Goal depth limit: Puck stops/resets if it goes beyond x = 40 (left) or x = 760 (right)
 
 ### Game Rules
@@ -255,11 +255,12 @@
 
 ### Physics Edge Cases
 - [ ] Puck stuck in corner detection and resolution (gentle push toward center)
-- [ ] Puck-paddle overlap prevention (push puck out along collision normal)
+- [ ] Puck-paddle overlap prevention (separate the puck to a valid non-overlapping position)
+  - When squeezed between paddles or against a wall, separate the puck to the nearest position clear of both paddles and field walls; do not push it into another collider or move paddles to make room.
 - [ ] Paddle-paddle overlap prevention (separate paddles maintaining their last valid positions)
 - [ ] High-speed collision accuracy (prevent puck tunneling through objects)
 - [ ] Boundary collision precision (prevent puck escaping field)
-- [ ] Goal post collision: Puck hitting goal post boundaries (y < 190 or y > 310) at x=50 or x=750 uses standard wall collision
+- [ ] Goal post collision: Puck hitting goal post boundaries (y < 240 or y > 360) at x=50 or x=750 uses standard wall collision
 - [ ] Goal opening physics: No collision with walls in goal opening areas
 - [ ] Goal depth boundaries: Puck hitting back of goal (x=40 for left, x=760 for right) stops and triggers goal
 - [ ] Goal line vs post distinction: Line crossing for scoring, edge collision for post bouncing, no collision in openings

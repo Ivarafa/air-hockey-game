@@ -21,11 +21,11 @@ export class CollisionSystem {
     const distance = Math.sqrt(dx * dx + dy * dy);
     const minDistance = entity1.radius + entity2.radius;
 
-    if (distance < minDistance && distance > 0) {
+    if (distance < minDistance) {
       // Calculate collision normal (from entity1 to entity2)
       const normal: Vector2D = {
-        x: dx / distance,
-        y: dy / distance
+        x: distance > 0 ? dx / distance : 1,
+        y: distance > 0 ? dy / distance : 0
       };
 
       return {
@@ -153,7 +153,7 @@ export class CollisionSystem {
     entity2.velocity.y += impulse * collision.normal.y;
   }
 
-  // Resolve puck-paddle collision (same physics as paddle-paddle, but paddle doesn't change)
+  // Resolve puck-paddle collision without changing the paddle.
   public resolvePuckPaddleCollision(puck: Entity, paddle: Entity, collision: CollisionResult): void {
     if (!collision.hasCollision || !collision.normal || collision.penetration === undefined) {
       return;
@@ -164,7 +164,7 @@ export class CollisionSystem {
     puck.position.x -= collision.normal.x * separation;
     puck.position.y -= collision.normal.y * separation;
 
-    // Calculate relative velocity (same as paddle-paddle collision)
+    // Calculate relative velocity
     const relativeVelocity: Vector2D = {
       x: paddle.velocity.x - puck.velocity.x,
       y: paddle.velocity.y - puck.velocity.y
@@ -176,9 +176,9 @@ export class CollisionSystem {
     // Don't resolve if velocities are separating
     if (velocityAlongNormal > 0) return;
 
-    // Apply collision response with energy transfer (same physics as paddle-paddle)
+    // Apply collision response with energy transfer
     const restitution = 0.85; // Energy transfer coefficient
-    const impulse = -(1 + restitution) * velocityAlongNormal / 2; // Assume equal mass for calculation
+    const impulse = -(1 + restitution) * velocityAlongNormal;
 
     // Apply impulse only to puck (paddle has infinite mass)
     puck.velocity.x -= impulse * collision.normal.x;
@@ -188,6 +188,125 @@ export class CollisionSystem {
     // Add paddle momentum transfer (30% as per requirements)
     puck.velocity.x += paddle.velocity.x * 0.3;
     puck.velocity.y += paddle.velocity.y * 0.3;
+  }
+
+  public resolvePuckContacts(puck: Entity, paddle1: Entity, paddle2: Entity): void {
+    const x = puck.position.x;
+    const y = puck.position.y;
+    const collision1 = this.checkCircleCollision(puck, paddle1);
+    const collision2 = this.checkCircleCollision(puck, paddle2);
+
+    this.resolvePuckPaddleCollision(puck, paddle1, collision1);
+    puck.position.x = x;
+    puck.position.y = y;
+    this.resolvePuckPaddleCollision(puck, paddle2, collision2);
+    puck.position.x = x;
+    puck.position.y = y;
+
+    if (collision1.hasCollision || collision2.hasCollision) {
+      this.separatePuckFromContacts(puck, paddle1, paddle2);
+    }
+
+    const speed = puck.getSpeed();
+    if (speed > GAME_CONFIG.PUCK_MAX_SPEED) {
+      const scale = GAME_CONFIG.PUCK_MAX_SPEED / speed;
+      puck.velocity.x *= scale;
+      puck.velocity.y *= scale;
+    }
+  }
+
+  private separatePuckFromContacts(puck: Entity, paddle1: Entity, paddle2: Entity): void {
+    const left = GAME_CONFIG.FIELD_MARGIN + puck.radius;
+    const right = GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH - puck.radius;
+    const top = GAME_CONFIG.FIELD_MARGIN + puck.radius;
+    const bottom = GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT - puck.radius;
+    const clearance = 1e-7;
+    const circles = [paddle1, paddle2];
+    const candidates: Vector2D[] = [];
+
+    // The nearest free point lies on a contact boundary or an intersection of boundaries.
+    // Testing both circles together avoids alternating corrections in an impossible gap.
+    for (const paddle of circles) {
+      const radius = paddle.radius + puck.radius + clearance;
+      const dx = puck.position.x - paddle.position.x;
+      const dy = puck.position.y - paddle.position.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 0) {
+        candidates.push({
+          x: paddle.position.x + dx / distance * radius,
+          y: paddle.position.y + dy / distance * radius,
+        });
+      } else {
+        candidates.push(
+          { x: paddle.position.x + radius, y: paddle.position.y },
+          { x: paddle.position.x - radius, y: paddle.position.y },
+          { x: paddle.position.x, y: paddle.position.y - radius },
+          { x: paddle.position.x, y: paddle.position.y + radius },
+        );
+      }
+      for (const x of [left, right]) {
+        const squared = radius ** 2 - (x - paddle.position.x) ** 2;
+        if (squared >= 0) {
+          const offset = Math.sqrt(squared);
+          candidates.push(
+            { x, y: paddle.position.y - offset },
+            { x, y: paddle.position.y + offset },
+          );
+        }
+      }
+      for (const y of [top, bottom]) {
+        const squared = radius ** 2 - (y - paddle.position.y) ** 2;
+        if (squared >= 0) {
+          const offset = Math.sqrt(squared);
+          candidates.push(
+            { x: paddle.position.x - offset, y },
+            { x: paddle.position.x + offset, y },
+          );
+        }
+      }
+    }
+
+    const dx = paddle2.position.x - paddle1.position.x;
+    const dy = paddle2.position.y - paddle1.position.y;
+    const distance = Math.hypot(dx, dy);
+    const radius1 = paddle1.radius + puck.radius + clearance;
+    const radius2 = paddle2.radius + puck.radius + clearance;
+    if (distance > 0 && distance <= radius1 + radius2 && distance >= Math.abs(radius1 - radius2)) {
+      const along = (radius1 ** 2 - radius2 ** 2 + distance ** 2) / (2 * distance);
+      const across = Math.sqrt(Math.max(0, radius1 ** 2 - along ** 2));
+      const x = paddle1.position.x + dx / distance * along;
+      const y = paddle1.position.y + dy / distance * along;
+      candidates.push(
+        { x: x + dy / distance * across, y: y - dx / distance * across },
+        { x: x - dy / distance * across, y: y + dx / distance * across },
+      );
+    }
+
+    candidates.push({ x: left, y: top }, { x: right, y: top },
+      { x: left, y: bottom }, { x: right, y: bottom });
+    let nearest: Vector2D | undefined;
+    let nearestDistance = Infinity;
+    for (const candidate of candidates) {
+      const inOpening = candidate.y >= GAME_CONFIG.GOAL_OPENING_Y_START
+        && candidate.y <= GAME_CONFIG.GOAL_OPENING_Y_END;
+      if (candidate.y < top || candidate.y > bottom
+        || (!inOpening && (candidate.x < left || candidate.x > right))
+        || circles.some(paddle => Math.hypot(candidate.x - paddle.position.x,
+          candidate.y - paddle.position.y) < paddle.radius + puck.radius)) {
+        continue;
+      }
+      const squaredDistance = (candidate.x - puck.position.x) ** 2
+        + (candidate.y - puck.position.y) ** 2;
+      if (squaredDistance < nearestDistance) {
+        nearest = candidate;
+        nearestDistance = squaredDistance;
+      }
+    }
+    if (!nearest) {
+      throw new Error('Unable to separate puck from paddle and wall contacts');
+    }
+    puck.position.x = nearest.x;
+    puck.position.y = nearest.y;
   }
 
   // Resolve wall collision
@@ -220,20 +339,20 @@ export class CollisionSystem {
 
     // X-axis walls (skip if the entity is in a goal opening)
     if (!inGoalOpening) {
-      if (entity.position.x - r < margin) {
+      if (entity.position.x - r <= margin) {
         entity.position.x = margin + r;
         if (entity.velocity.x < 0) entity.velocity.x = -entity.velocity.x * restitution;
-      } else if (entity.position.x + r > margin + GAME_CONFIG.FIELD_WIDTH) {
+      } else if (entity.position.x + r >= margin + GAME_CONFIG.FIELD_WIDTH) {
         entity.position.x = margin + GAME_CONFIG.FIELD_WIDTH - r;
         if (entity.velocity.x > 0) entity.velocity.x = -entity.velocity.x * restitution;
       }
     }
 
     // Y-axis walls (always applied)
-    if (entity.position.y - r < margin) {
+    if (entity.position.y - r <= margin) {
       entity.position.y = margin + r;
       if (entity.velocity.y < 0) entity.velocity.y = -entity.velocity.y * restitution;
-    } else if (entity.position.y + r > margin + GAME_CONFIG.FIELD_HEIGHT) {
+    } else if (entity.position.y + r >= margin + GAME_CONFIG.FIELD_HEIGHT) {
       entity.position.y = margin + GAME_CONFIG.FIELD_HEIGHT - r;
       if (entity.velocity.y > 0) entity.velocity.y = -entity.velocity.y * restitution;
     }
