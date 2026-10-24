@@ -261,8 +261,8 @@
 - [ ] Paddle-paddle overlap prevention (separate paddles fully while keeping both within their movement bounds; if one is pinned against a boundary, the other moves)
 - [ ] High-speed collision accuracy (prevent puck tunneling through objects)
 - [ ] Boundary collision precision (prevent puck escaping field)
-- [ ] Goal post collision: Puck hitting goal post boundaries (y < 240 or y > 360) at x=50 or x=750 uses standard wall collision
-- [ ] Goal opening physics: No collision with walls in goal opening areas
+- [x] Goal post collision: Puck collides with the rounded end of each field wall at the goal opening corners and reflects before crossing the goal line; once its center crosses the line, it may enter the pocket.
+- [x] Goal opening physics: No wall collision in the clear opening; post collisions apply within one puck radius of the opening corners.
 - [ ] Goal depth boundaries: Puck hitting back of goal (x=40 for left, x=760 for right) stops and triggers goal
 - [ ] Goal line vs post distinction: Line crossing for scoring, edge collision for post bouncing, no collision in openings
 - [ ] Puck velocity clamping: Ensure puck never exceeds max speed after collisions

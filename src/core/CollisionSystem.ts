@@ -47,14 +47,12 @@ export class CollisionSystem {
     
     const pos = entity.position;
     const radius = entity.radius;
+    const inGoalOpening =
+      pos.y >= GAME_CONFIG.GOAL_OPENING_Y_START &&
+      pos.y <= GAME_CONFIG.GOAL_OPENING_Y_END;
 
     // Check left wall (but not in goal opening area)
-    if (pos.x - radius <= margin) {
-      // Check if we're in the goal opening
-      if (pos.y >= GAME_CONFIG.GOAL_OPENING_Y_START && pos.y <= GAME_CONFIG.GOAL_OPENING_Y_END) {
-        // We're in the goal opening, no collision with left wall
-        return { hasCollision: false };
-      }
+    if (pos.x - radius <= margin && !inGoalOpening) {
       return {
         hasCollision: true,
         normal: { x: 1, y: 0 },
@@ -63,17 +61,17 @@ export class CollisionSystem {
     }
 
     // Check right wall (but not in goal opening area)
-    if (pos.x + radius >= margin + fieldWidth) {
-      // Check if we're in the goal opening
-      if (pos.y >= GAME_CONFIG.GOAL_OPENING_Y_START && pos.y <= GAME_CONFIG.GOAL_OPENING_Y_END) {
-        // We're in the goal opening, no collision with right wall
-        return { hasCollision: false };
-      }
+    if (pos.x + radius >= margin + fieldWidth && !inGoalOpening) {
       return {
         hasCollision: true,
         normal: { x: -1, y: 0 },
         penetration: (pos.x + radius) - (margin + fieldWidth)
       };
+    }
+
+    const postCollision = this.checkGoalPostCollision(entity);
+    if (postCollision.hasCollision) {
+      return postCollision;
     }
 
     // Check top wall
@@ -348,6 +346,8 @@ export class CollisionSystem {
       }
     }
 
+    this.resolveGoalPostCollisions(entity, restitution);
+
     // Y-axis walls (always applied)
     if (entity.position.y - r <= margin) {
       entity.position.y = margin + r;
@@ -355,6 +355,58 @@ export class CollisionSystem {
     } else if (entity.position.y + r >= margin + GAME_CONFIG.FIELD_HEIGHT) {
       entity.position.y = margin + GAME_CONFIG.FIELD_HEIGHT - r;
       if (entity.velocity.y > 0) entity.velocity.y = -entity.velocity.y * restitution;
+    }
+  }
+
+  private checkGoalPostCollision(entity: Entity): CollisionResult {
+    const left = GAME_CONFIG.FIELD_MARGIN;
+    const right = left + GAME_CONFIG.FIELD_WIDTH;
+    const posts = [
+      { x: left, y: GAME_CONFIG.GOAL_OPENING_Y_START, side: 1 },
+      { x: left, y: GAME_CONFIG.GOAL_OPENING_Y_END, side: 1 },
+      { x: right, y: GAME_CONFIG.GOAL_OPENING_Y_START, side: -1 },
+      { x: right, y: GAME_CONFIG.GOAL_OPENING_Y_END, side: -1 },
+    ];
+
+    for (const post of posts) {
+      // Once the puck center crosses the goal line, it is inside the pocket.
+      if ((post.side === 1 && entity.position.x < post.x)
+        || (post.side === -1 && entity.position.x > post.x)) {
+        continue;
+      }
+
+      const dx = entity.position.x - post.x;
+      const dy = entity.position.y - post.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= entity.radius) continue;
+
+      const normal = distance > 0
+        ? { x: dx / distance, y: dy / distance }
+        : { x: post.side, y: 0 };
+      return {
+        hasCollision: true,
+        normal,
+        penetration: entity.radius - distance,
+      };
+    }
+    return { hasCollision: false };
+  }
+
+  private resolveGoalPostCollisions(entity: Entity, restitution: number): void {
+    const collision = this.checkGoalPostCollision(entity);
+    if (!collision.hasCollision || !collision.normal || collision.penetration === undefined) return;
+
+    const separation = collision.penetration + 1e-7;
+    entity.position.x += collision.normal.x * separation;
+    entity.position.y += collision.normal.y * separation;
+
+    const velocityAlongNormal =
+      entity.velocity.x * collision.normal.x + entity.velocity.y * collision.normal.y;
+    if (velocityAlongNormal < 0) {
+      entity.velocity.x -= 2 * velocityAlongNormal * collision.normal.x;
+      entity.velocity.y -= 2 * velocityAlongNormal * collision.normal.y;
+      entity.velocity.x *= restitution;
+      entity.velocity.y *= restitution;
     }
   }
 }

@@ -112,6 +112,88 @@ describe('puck contact resolution', () => {
     expect(puck.getSpeed()).toBeLessThanOrEqual(GAME_CONFIG.PUCK_MAX_SPEED);
   });
 
+});
+
+describe('goal post collisions', () => {
+  const system = new CollisionSystem();
+  const posts = [
+    { x: GAME_CONFIG.FIELD_MARGIN, y: GAME_CONFIG.GOAL_OPENING_Y_START, side: 1 },
+    { x: GAME_CONFIG.FIELD_MARGIN, y: GAME_CONFIG.GOAL_OPENING_Y_END, side: 1 },
+    {
+      x: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
+      y: GAME_CONFIG.GOAL_OPENING_Y_START,
+      side: -1,
+    },
+    {
+      x: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
+      y: GAME_CONFIG.GOAL_OPENING_Y_END,
+      side: -1,
+    },
+  ];
+
+  it.each(posts)('bounces off the post at ($x, $y)', ({ x, y, side }) => {
+    const angle = Math.PI / 4;
+    const normal = { x: side * Math.cos(angle), y: Math.sin(angle) };
+    const verticalNormal = {
+      ...normal,
+      y: normal.y * (y === GAME_CONFIG.GOAL_OPENING_Y_START ? 1 : -1),
+    };
+    const puck = new Puck(
+      x + verticalNormal.x * (GAME_CONFIG.PUCK_RADIUS - 2),
+      y + verticalNormal.y * (GAME_CONFIG.PUCK_RADIUS - 2),
+    );
+    puck.velocity.x = -verticalNormal.x * 100;
+    puck.velocity.y = -verticalNormal.y * 100;
+
+    system.resolveAllWallCollisions(puck);
+
+    const distance = Math.hypot(puck.position.x - x, puck.position.y - y);
+    expect(distance).toBeGreaterThanOrEqual(GAME_CONFIG.PUCK_RADIUS - 1e-6);
+    expect(puck.velocity.x * verticalNormal.x + puck.velocity.y * verticalNormal.y).toBeGreaterThan(0);
+    expect(system.checkWallCollision(new Puck(
+      x + verticalNormal.x * (GAME_CONFIG.PUCK_RADIUS - 2),
+      y + verticalNormal.y * (GAME_CONFIG.PUCK_RADIUS - 2),
+    )).hasCollision).toBe(true);
+  });
+
+  it('does not bounce a puck passing through the center of the goal opening', () => {
+    const puck = new Puck(GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PUCK_RADIUS, 300);
+    puck.velocity.x = -100;
+
+    system.resolveAllWallCollisions(puck);
+
+    expect(puck.position.x).toBe(GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PUCK_RADIUS);
+    expect(puck.velocity.x).toBe(-100);
+  });
+
+  it('does not collide with a post after the puck crosses the goal line', () => {
+    const puck = new Puck(GAME_CONFIG.FIELD_MARGIN - 2, 245);
+    puck.velocity.x = -100;
+
+    system.resolveAllWallCollisions(puck);
+
+    expect(puck.position.x).toBe(GAME_CONFIG.FIELD_MARGIN - 2);
+    expect(puck.velocity.x).toBe(-100);
+  });
+
+  it('does not collide when the puck clears the post radius', () => {
+    const puck = new Puck(GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PUCK_RADIUS + 1,
+      GAME_CONFIG.GOAL_OPENING_Y_START + GAME_CONFIG.PUCK_RADIUS + 1);
+    puck.velocity.x = -100;
+    puck.velocity.y = -100;
+    const position = { ...puck.position };
+    const velocity = { ...puck.velocity };
+
+    system.resolveAllWallCollisions(puck);
+
+    expect(puck.position).toEqual(position);
+    expect(puck.velocity).toEqual(velocity);
+  });
+});
+
+describe('puck contact resolution edge cases', () => {
+  const system = new CollisionSystem();
+
   it.each([0, 15, 45, 75, 90, 135, 180, 225, 270, 315])(
     'clears simultaneous contacts at %s degrees',
     (degrees) => {
