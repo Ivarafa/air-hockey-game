@@ -256,7 +256,10 @@
 - [ ] Movement clamping: Stop paddle at boundary rather than allowing out-of-bounds or goal entry
 
 ### Physics Edge Cases
-- [ ] Puck stuck in corner detection and resolution (gentle push toward center)
+- [x] Idle puck recovery anywhere on the field, including corners: After 6 consecutive seconds at or below the minimum speed (5 px/s), kick the puck at 250 px/s in a uniformly random direction.
+  - Count active simulation time only; paused time does not count and no kick occurs after the match ends.
+  - Reset the timer whenever speed exceeds 5 px/s, after a goal resets play, and after each recovery kick.
+  - Check speed after collision handling so a paddle hit can cancel recovery; normal wall/post/paddle collisions and goal scoring still apply.
 - [ ] Puck-paddle overlap prevention (separate the puck to a valid non-overlapping position)
   - When squeezed between paddles or against a wall, separate the puck to the nearest position clear of both paddles and field walls; do not push it into another collider or move paddles to make room.
 - [ ] Paddle-paddle overlap prevention (separate paddles fully while keeping both within their movement bounds; if one is pinned against a boundary, the other moves)

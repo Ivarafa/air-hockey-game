@@ -19,6 +19,8 @@ export const GAME_CONFIG = {
   FRICTION_COEFFICIENT: 0.85, // Speed retained per second; lower means stronger slowdown.
   PUCK_MAX_SPEED: 600,
   PUCK_MIN_SPEED: 5,
+  PUCK_IDLE_TIMEOUT: 6,
+  PUCK_IDLE_KICK_SPEED: 250,
   PADDLE_VELOCITY_TRANSFER: 0.4,
   
   // Goal configuration

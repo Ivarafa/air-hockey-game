@@ -15,6 +15,7 @@ export class Game {
   private score = { player1: 0, player2: 0 };
   private lastTime = 0;
   private accumulator = 0;
+  private puckIdleTime = 0;
   private frameNumber = 0;
   private readonly mode: GameMode;
 
@@ -72,7 +73,9 @@ export class Game {
     this.player2.update(deltaTime);
     this.puck.update(deltaTime);
     this.handleCollisions();
-    this.checkGoals();
+    if (!this.checkGoals()) {
+      this.recoverIdlePuck(deltaTime);
+    }
   }
 
   public render(): void {
@@ -113,22 +116,40 @@ export class Game {
     this.collisionSystem.resolveAllWallCollisions(this.puck);
   }
 
-  private checkGoals(): void {
+  private checkGoals(): boolean {
     const goalResult = this.collisionSystem.checkGoalPocketCollision(this.puck);
-    if (goalResult.goalScored) {
-      if (goalResult.scoringPlayer === 1) {
-        this.score.player1++;
-      } else {
-        this.score.player2++;
-      }
+    if (!goalResult.goalScored) return false;
+
+    this.puckIdleTime = 0;
+    if (goalResult.scoringPlayer === 1) {
+      this.score.player1++;
+    } else {
+      this.score.player2++;
+    }
 
     const gameIsOver = this.score.player1 >= GAME_CONFIG.WINNING_SCORE || this.score.player2 >= GAME_CONFIG.WINNING_SCORE;
     if (gameIsOver) {
-    this.gameState = 'done';
+      this.gameState = 'done';
     } else {
-    this.resetAfterGoal(goalResult.scoringPlayer);
+      this.resetAfterGoal(goalResult.scoringPlayer);
     }
+    return true;
+  }
+
+  private recoverIdlePuck(deltaTime: number): void {
+    if (this.puck.getSpeed() > GAME_CONFIG.PUCK_MIN_SPEED) {
+      this.puckIdleTime = 0;
+      return;
     }
+
+    this.puckIdleTime += deltaTime;
+    // Match the fixed-step accumulator's tolerance for floating-point drift.
+    if (this.puckIdleTime + 1e-9 < GAME_CONFIG.PUCK_IDLE_TIMEOUT) return;
+
+    const angle = Math.random() * Math.PI * 2;
+    this.puck.velocity.x = Math.cos(angle) * GAME_CONFIG.PUCK_IDLE_KICK_SPEED;
+    this.puck.velocity.y = Math.sin(angle) * GAME_CONFIG.PUCK_IDLE_KICK_SPEED;
+    this.puckIdleTime = 0;
   }
 
   private resetAfterGoal(scoringPlayer: number): void {
