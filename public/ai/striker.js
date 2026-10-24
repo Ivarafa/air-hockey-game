@@ -2,7 +2,7 @@ export const name = 'Striker';
 export const description = 'Chases the puck on its own side; waits in the center when the puck moves away';
 
 // Mirrors BASE_ACCELERATION from GAME_CONFIG
-const BASE_ACCEL = 460;
+const BASE_ACCEL = 1800;
 
 // Returns the single input needed on one axis to reach target without overshooting.
 // Returns null when already within deadzone.

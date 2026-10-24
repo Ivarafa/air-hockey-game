@@ -2,7 +2,7 @@ export const name = 'demo';
 export const description = "Plays to win: intercepts the puck, falls back to defend its own goal, and aims shots at the open side of the opponent's goal";
 
 // Mirrors BASE_ACCELERATION from GAME_CONFIG
-const BASE_ACCEL = 460;
+const BASE_ACCEL = 1800;
 
 // Returns the single input needed on one axis to reach target without overshooting.
 // Returns null when already within deadzone.

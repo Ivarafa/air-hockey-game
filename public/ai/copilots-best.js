@@ -4,11 +4,11 @@ export const description = 'v4: correct collision geometry, open-goal targeting,
 const PADDLE_RADIUS = 20;
 const PUCK_RADIUS   = 10;
 const CONTACT_DIST  = PADDLE_RADIUS + PUCK_RADIUS;
-const BASE_ACCEL    = 460;
-const PADDLE_MAX_SPEED = 230;
+const BASE_ACCEL    = 1800;
+const PADDLE_MAX_SPEED = 300;
 // Overshoot target past contact point so axisInput never brakes during the swing.
-// Braking distance from max speed = v²/(2a) = 230²/920 ≈ 58px. 65px keeps paddle at full speed through impact.
-const SHOOT_THROUGH = 65;
+// Braking distance from max speed = v²/(2a) = 300²/3600 = 25px. 85px keeps paddle at full speed through impact.
+const SHOOT_THROUGH = 85;
 // Puck speed below this threshold triggers repositioning logic.
 const SLOW_PUCK_SPEED = 80;
 

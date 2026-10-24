@@ -251,6 +251,20 @@ describe('puck contact resolution edge cases', () => {
     expectClear(puck, paddle1, paddle2);
   });
 
+  it('caps a full-speed paddle hit at the puck speed limit', () => {
+    const puck = new Puck(400, 300);
+    const paddle1 = new Player(1, 375, 300, bounds);
+    const paddle2 = new Player(2, 600, 300, bounds);
+    paddle1.velocity.x = GAME_CONFIG.PADDLE_MAX_SPEED;
+
+    system.resolvePuckContacts(puck, paddle1, paddle2);
+
+    expect(puck.velocity.x).toBeCloseTo(GAME_CONFIG.PUCK_MAX_SPEED);
+    expect(puck.velocity.y).toBe(0);
+    expect(paddle1.velocity.x).toBe(GAME_CONFIG.PADDLE_MAX_SPEED);
+    expectClear(puck, paddle1, paddle2);
+  });
+
   it('does not bounce a separating puck or apply the impulse again on repeated correction', () => {
     const puck = new Puck(375, 300);
     const paddle1 = new Player(1, 400, 300, bounds);

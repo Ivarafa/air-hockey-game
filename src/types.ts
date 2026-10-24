@@ -14,11 +14,12 @@ export const GAME_CONFIG = {
   PUCK_RADIUS: 10,
   
   // Physics constants
-  PADDLE_MAX_SPEED: 230,
-  BASE_ACCELERATION: 460,
-  FRICTION_COEFFICIENT: 0.985,
-  PUCK_MAX_SPEED: 500,
+  PADDLE_MAX_SPEED: 300,
+  BASE_ACCELERATION: 1800,
+  FRICTION_COEFFICIENT: 0.85, // Speed retained per second; lower means stronger slowdown.
+  PUCK_MAX_SPEED: 600,
   PUCK_MIN_SPEED: 5,
+  PADDLE_VELOCITY_TRANSFER: 0.4,
   
   // Goal configuration
   GOAL_OPENING_HEIGHT: 120,

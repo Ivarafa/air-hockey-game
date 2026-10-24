@@ -43,7 +43,9 @@ if (!me) return [];
 
 ## Key physics constants (mirror `GAME_CONFIG` in [src/types.ts](../../../src/types.ts))
 - `PADDLE_RADIUS = 20`, `PUCK_RADIUS = 10` → contact distance = 30
-- `BASE_ACCELERATION = 460 px/s²`, `PADDLE_MAX_SPEED = 230 px/s`
+- `BASE_ACCELERATION = 1800 px/s²`, `PADDLE_MAX_SPEED = 300 px/s`
+- `PUCK_MAX_SPEED = 600 px/s`; paddle hits add 40% of paddle velocity after the collision impulse
+- Friction retains 85% of speed per second (`0.85^deltaTime`): always for the puck, only with no active actions for paddles
 - Braking distance formula: `v² / (2 * accel)` — use it to decide when to reverse-thrust instead of overshooting a target (see `axisInput` pattern below)
 
 ## Reference implementations (study in this order)

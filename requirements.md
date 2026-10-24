@@ -10,10 +10,10 @@
   - Player 1 (WASD): W→up, A→left, S→down, D→right
   - Player 2 (Arrows): ↑→up, ←→left, ↓→down, →→right
 - [ ] Action processing: Each active action applies acceleration in corresponding direction
-  - "left" action: Apply acceleration in negative x-direction (-460px/s²)
-  - "right" action: Apply acceleration in positive x-direction (+460px/s²)
-  - "up" action: Apply acceleration in negative y-direction (-460px/s²)
-  - "down" action: Apply acceleration in positive y-direction (+460px/s²)
+  - "left" action: Apply acceleration in negative x-direction (-1800px/s²)
+  - "right" action: Apply acceleration in positive x-direction (+1800px/s²)
+  - "up" action: Apply acceleration in negative y-direction (-1800px/s²)
+  - "down" action: Apply acceleration in positive y-direction (+1800px/s²)
 - [ ] Multiple simultaneous actions: Multiple actions can be active per frame (diagonal movement)
 - [ ] Player paddle movement with smooth acceleration (consistent across all input types)
 - [ ] Player movement restricted to their half of the field
@@ -108,8 +108,8 @@
   - Goal pocket walls: Back walls at x = 20 (left) and x = 780 (right), side walls connecting openings
 
 ### Movement & Physics Constants
-- [ ] Paddle max speed: 230 pixels/second (allows full field traverse in 2 seconds)
-- [ ] Base action acceleration: 460 pixels/second² (single action reaches max speed in 0.5 seconds)
+- [ ] Paddle max speed: 300 pixels/second
+- [ ] Base action acceleration: 1800 pixels/second² (single action reaches max speed in one sixth of a second)
 - [ ] Action-based input handling: All input types (keyboard, AI, API) use same action system
 - [ ] Movement smoothing: All players use same acceleration-based movement from actions
 
@@ -122,15 +122,16 @@
 - [ ] Multiple action combination with normalization:
   1. Sum all active action direction vectors
   2. Normalize the resulting vector to unit length (if non-zero)
-  3. Apply base acceleration magnitude (460 px/s²) to normalized direction
-  - Example: ["left", "up"] = (-1, -1) → normalize to (-0.707, -0.707) → (-325, -325) px/s²
-  - Result: All movement (cardinal and diagonal) has same acceleration magnitude of 460 px/s²
+  3. Apply base acceleration magnitude (1800 px/s²) to normalized direction
+  - Example: ["left", "up"] = (-1, -1) → normalize to (-0.707, -0.707) → (-1273, -1273) px/s²
+  - Result: All movement (cardinal and diagonal) has same acceleration magnitude of 1800 px/s²
 - [ ] Physics integration: Apply normalized acceleration vector to paddle velocity each frame
-- [ ] Velocity clamping: After acceleration, clamp paddle velocity magnitude to max speed (230 px/s)
-- [ ] Friction application: Apply friction (0.985^deltaTime) when no actions are active
-- [ ] Puck max speed: 500 pixels/second
+- [ ] Velocity clamping: After acceleration, clamp paddle velocity magnitude to max speed (300 px/s)
+- [ ] Friction application: Apply friction (0.85^deltaTime) when no actions are active
+- [ ] Puck max speed: 600 pixels/second
+- [ ] Puck burst speed: The puck gains speed from paddle impacts, not motor acceleration; a head-on hit from a 300 px/s paddle would reach 675 px/s before friction and is clamped to the 600 px/s puck speed limit
 - [ ] Puck min speed: 5 pixels/second (below this, puck stops)
-- [ ] Friction coefficient: 0.985 per second (applied as 0.985^deltaTime each frame)
+- [ ] Friction coefficient: Retain 85% of speed per second (applied as 0.85^deltaTime each physics step); always applies to the puck and only applies to paddles when no actions are active
 - [ ] Collision energy transfer: 0.85 for paddle-puck, 0.95 for wall-puck
 - [ ] Player movement restrictions:
   - Player 1 (red): x ≤ 400 (cannot cross center line), x ≥ 100 (cannot enter own goal area), y: 70-530 (field boundaries with paddle radius)
@@ -188,7 +189,7 @@
   - **Puck cannot push paddles** (paddles have infinite mass relative to puck)
   - Only puck velocity affected by collision, paddle velocity unchanged
   - Reflect puck velocity based on collision normal
-  - Add 30% of paddle velocity component to puck velocity
+  - Add 40% of paddle velocity component to puck velocity after the collision impulse, then enforce the 600 px/s puck speed cap
   - Energy transfer coefficient applied (0.85)
   - Collision angle affects puck direction realistically
 - [ ] Paddle-paddle collision: Elastic collision with equal mass assumption and 0.7 energy transfer
@@ -204,7 +205,7 @@
   1. Goal pocket crossing (highest priority - ends play immediately when entering opening)
   2. Paddle collision (affects puck trajectory)  
   3. Wall collision (simple reflection, but not at goal openings)
-- [ ] Tunneling prevention: Fixed 120 Hz physics substeps keep puck movement at ≤ ~4.2px per step (max 500px/s), well below collider size, so fast pucks cannot skip past paddles or walls
+- [ ] Tunneling prevention: Fixed 120 Hz physics substeps keep puck movement at ≤ 5px per step (max 600px/s), well below collider size, so fast pucks cannot skip past paddles or walls
 - [ ] Goal opening behavior: No collision detection at x = 50 (y = 240-360) and x = 750 (y = 240-360)
 - [ ] Realistic physics: Paddle movement direction and speed significantly affects puck trajectory
 

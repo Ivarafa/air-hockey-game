@@ -183,9 +183,8 @@ export class CollisionSystem {
     puck.velocity.y -= impulse * collision.normal.y;
     // Paddle velocity remains unchanged
 
-    // Add paddle momentum transfer (30% as per requirements)
-    puck.velocity.x += paddle.velocity.x * 0.3;
-    puck.velocity.y += paddle.velocity.y * 0.3;
+    puck.velocity.x += paddle.velocity.x * GAME_CONFIG.PADDLE_VELOCITY_TRANSFER;
+    puck.velocity.y += paddle.velocity.y * GAME_CONFIG.PADDLE_VELOCITY_TRANSFER;
   }
 
   public resolvePuckContacts(puck: Entity, paddle1: Entity, paddle2: Entity): void {
