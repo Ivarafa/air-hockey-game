@@ -1,13 +1,22 @@
 import { WebSocket } from 'ws';
-import type { GameAction, AiClient } from './types.ts';
-import { VALID_ACTIONS } from './types.ts';
+import type { GameAction, AiClient, BotConfig } from './types.ts';
+import { VALID_ACTIONS, sanitizeBotConfig } from './types.ts';
 import type { ConnectionManager } from './ConnectionManager.ts';
 
 export class MessageRouter {
   private readonly connections: ConnectionManager;
+  private gameConfig: BotConfig | null = null;
 
   constructor(connections: ConnectionManager) {
     this.connections = connections;
+  }
+
+  public getGameConfig(): BotConfig | null {
+    return this.gameConfig;
+  }
+
+  public clearGameConfig(): void {
+    this.gameConfig = null;
   }
 
   public handleGameMessage(msg: Record<string, unknown>): void {
@@ -19,9 +28,15 @@ export class MessageRouter {
         }
       }
     } else if (msg.type === 'startGame') {
+      this.gameConfig = sanitizeBotConfig(msg.config);
       for (const ai of this.connections.getConnectedAis()) {
         if (ai.ws.readyState === WebSocket.OPEN) {
-          this.sendTo(ai.ws, { type: 'gameStart', message: 'Game starting!', gameState: msg.gameState });
+          this.sendTo(ai.ws, {
+            type: 'gameStart',
+            message: 'Game starting!',
+            gameState: msg.gameState,
+            config: this.gameConfig,
+          });
         }
       }
     }

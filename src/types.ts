@@ -113,6 +113,86 @@ export interface LobbyStatus {
   player2Connected: boolean;
 }
 
+export interface FieldBounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface GoalLine {
+  x: number;
+  y1: number;
+  y2: number;
+}
+
+export interface Goals {
+  player1: { goalLine: GoalLine };
+  player2: { goalLine: GoalLine };
+}
+
+export const FIELD_BOUNDS: FieldBounds = {
+  left: GAME_CONFIG.FIELD_MARGIN,
+  right: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
+  top: GAME_CONFIG.FIELD_MARGIN,
+  bottom: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT,
+};
+
+export const GOALS: Goals = {
+  player1: { goalLine: { x: FIELD_BOUNDS.left, y1: GAME_CONFIG.GOAL_OPENING_Y_START, y2: GAME_CONFIG.GOAL_OPENING_Y_END } },
+  player2: { goalLine: { x: FIELD_BOUNDS.right, y1: GAME_CONFIG.GOAL_OPENING_Y_START, y2: GAME_CONFIG.GOAL_OPENING_Y_END } },
+};
+
+export const PADDLE_BOUNDS: { 1: Bounds; 2: Bounds } = {
+  1: {
+    minX: FIELD_BOUNDS.left + GAME_CONFIG.PADDLE_RADIUS,
+    maxX: GAME_CONFIG.CANVAS_WIDTH / 2,
+    minY: FIELD_BOUNDS.top + GAME_CONFIG.PADDLE_RADIUS,
+    maxY: FIELD_BOUNDS.bottom - GAME_CONFIG.PADDLE_RADIUS,
+  },
+  2: {
+    minX: GAME_CONFIG.CANVAS_WIDTH / 2,
+    maxX: FIELD_BOUNDS.right - GAME_CONFIG.PADDLE_RADIUS,
+    minY: FIELD_BOUNDS.top + GAME_CONFIG.PADDLE_RADIUS,
+    maxY: FIELD_BOUNDS.bottom - GAME_CONFIG.PADDLE_RADIUS,
+  },
+};
+
+// Static physics/size/geometry constants sent once to API bots at game start
+export interface BotConfig {
+  fieldBounds: FieldBounds;
+  goals: Goals;
+  paddleBounds: { 1: Bounds; 2: Bounds };
+  paddleRadius: number;
+  puckRadius: number;
+  paddleMaxSpeed: number;
+  baseAcceleration: number;
+  frictionCoefficient: number;
+  puckMaxSpeed: number;
+  puckMinSpeed: number;
+  paddleVelocityTransfer: number;
+  puckIdleTimeout: number;
+  puckIdleKickSpeed: number;
+  physicsTimestep: number;
+}
+
+export const BOT_CONFIG: BotConfig = {
+  fieldBounds: FIELD_BOUNDS,
+  goals: GOALS,
+  paddleBounds: PADDLE_BOUNDS,
+  paddleRadius: GAME_CONFIG.PADDLE_RADIUS,
+  puckRadius: GAME_CONFIG.PUCK_RADIUS,
+  paddleMaxSpeed: GAME_CONFIG.PADDLE_MAX_SPEED,
+  baseAcceleration: GAME_CONFIG.BASE_ACCELERATION,
+  frictionCoefficient: GAME_CONFIG.FRICTION_COEFFICIENT,
+  puckMaxSpeed: GAME_CONFIG.PUCK_MAX_SPEED,
+  puckMinSpeed: GAME_CONFIG.PUCK_MIN_SPEED,
+  paddleVelocityTransfer: GAME_CONFIG.PADDLE_VELOCITY_TRANSFER,
+  puckIdleTimeout: GAME_CONFIG.PUCK_IDLE_TIMEOUT,
+  puckIdleKickSpeed: GAME_CONFIG.PUCK_IDLE_KICK_SPEED,
+  physicsTimestep: GAME_CONFIG.PHYSICS_TIMESTEP,
+};
+
 // Serializable game state sent over WebSocket
 export interface SerializableGameState {
   players: Array<{
@@ -129,9 +209,6 @@ export interface SerializableGameState {
   gameState: GameState;
   timestamp: number;
   frameNumber: number;
-  fieldBounds: { left: number; right: number; top: number; bottom: number };
-  goals: {
-    player1: { goalLine: { x: number; y1: number; y2: number } };
-    player2: { goalLine: { x: number; y1: number; y2: number } };
-  };
+  fieldBounds: FieldBounds;
+  goals: Goals;
 }

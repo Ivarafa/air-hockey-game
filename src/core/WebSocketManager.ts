@@ -1,4 +1,4 @@
-import type { GameAction, GameMode, LobbyStatus, SerializableGameState } from '../types';
+import type { BotConfig, GameAction, GameMode, LobbyStatus, SerializableGameState } from '../types';
 
 const WS_URL = 'ws://localhost:8080';
 
@@ -70,8 +70,8 @@ export class WebSocketManager {
   }
 
   // Called when game master confirms start — notifies AIs via relay server
-  public sendStartGame(state: SerializableGameState): void {
-    this.send({ type: 'startGame', gameState: state });
+  public sendStartGame(state: SerializableGameState, config: BotConfig): void {
+    this.send({ type: 'startGame', gameState: state, config });
   }
 
   public getStatus(): WsConnectionStatus {

@@ -36,6 +36,7 @@ wss.on('connection', (ws: WebSocket) => {
           rawMode === 'player-vs-api' || rawMode === 'api-vs-api' ? rawMode : 'player-vs-player';
 
         const reassigned = connections.registerGameClient(ws, mode);
+        router.clearGameConfig();
         console.log(`[server] Game client connected (mode: ${mode})`);
 
         // Notify reassigned AIs of their new player ID
@@ -70,6 +71,7 @@ wss.on('connection', (ws: WebSocket) => {
           connectionId: ai.connectionId,
           playerId: ai.playerId,
           message: `Connected as Player ${ai.playerId}. Waiting for game to start...`,
+          config: router.getGameConfig(),
         });
 
         router.notifyGame({ type: 'aiConnected', playerId: ai.playerId, connectionId: ai.connectionId });
@@ -89,6 +91,7 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (role === 'game') {
       connections.removeGameClient();
+      router.clearGameConfig();
       console.log('[server] Game client disconnected');
     } else if (role === 'ai' && myConnectionId !== null) {
       const ai = connections.removeAi(myConnectionId);

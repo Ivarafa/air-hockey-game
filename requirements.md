@@ -299,6 +299,17 @@
   2. Server sends: `{ type: "connected", connectionId: "uuid-string", playerId: 1|2 }`
   3. AI stores connectionId for future message authentication
 - [ ] Game state broadcast: `{ type: "gameState", gameState: {...}, timestamp: number }`
+- [x] Game config distribution: static geometry and physics/size constants are sent once per game, not per frame
+  - Game client sends `{ type: "startGame", gameState: {...}, config: {...} }`, with `config` built from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`)
+  - Field bounds, goal lines and per-player paddle bounds are defined once (`FIELD_BOUNDS`, `GOALS`, `PADDLE_BOUNDS` in `src/types.ts`) and used by both the game and `config`, so they cannot diverge
+  - Server validates `config` against a fixed schema: only allowlisted keys, own properties, nested objects where expected and finite numbers at every leaf. If any field is missing or invalid, the whole config is dropped (`null`)
+  - Server caches the validated config and sends it in `gameStart`, and in `connected` for AIs that join after the game started; the cache is cleared when a game client connects or disconnects
+  - Geometry: `fieldBounds` `{ left, right, top, bottom }`, `goals.player1|player2.goalLine` `{ x, y1, y2 }`, `paddleBounds["1"|"2"]` `{ minX, maxX, minY, maxY }`
+  - Physics/size: `paddleRadius`, `puckRadius`, `paddleMaxSpeed`, `baseAcceleration`, `frictionCoefficient`, `puckMaxSpeed`, `puckMinSpeed`, `paddleVelocityTransfer`, `puckIdleTimeout`, `puckIdleKickSpeed`, `physicsTimestep`
+  - Bots export synchronous `setup(config, playerId)` and `getActions(gameState)`. Setup stores static geometry/physics, computes derived values and resets per-game state; frame decisions receive only the current game state.
+  - Runners call setup when valid config and assignment are available: on game start, connecting mid-game, selecting a bot, and player reassignment. Each new game runs setup again; a reassignment without config waits for the next game start.
+  - No bot actions run before setup succeeds. Disconnects or missing/invalid config clear readiness; setup failures are logged and block actions. Switching/deactivating bots clears held actions.
+  - This replaces the previous `getActions(gameState, playerId, config)` bot contract; custom bots must migrate. Bots must not hardcode geometry or constants. The `fieldBounds`, `goals` and `players[].bounds` fields stay in per-frame `gameState` for backward compatibility only.
 - [ ] AI action format: `{ type: "actions", connectionId: "uuid-string", actions: ["left", "up"], timestamp: number }`
 - [ ] Action state management:
   - Server stores current active actions per connected player
@@ -383,11 +394,29 @@
   "timestamp": 1635724800000
 }
 
-// Game Start Notification
+// Game Start Notification (config is null if the game client sent none or an invalid one)
 {
   "type": "gameStart",
-  "message": "Game starting in 3 seconds...",
-  "gameState": { /* full game state */ }
+  "message": "Game starting!",
+  "gameState": { /* full game state */ },
+  "config": {
+    "fieldBounds": { "left": 50, "right": 750, "top": 50, "bottom": 550 },
+    "goals": {
+      "player1": { "goalLine": { "x": 50, "y1": 240, "y2": 360 } },
+      "player2": { "goalLine": { "x": 750, "y1": 240, "y2": 360 } }
+    },
+    "paddleBounds": {
+      "1": { "minX": 70, "maxX": 400, "minY": 70, "maxY": 530 },
+      "2": { "minX": 400, "maxX": 730, "minY": 70, "maxY": 530 }
+    },
+    "paddleRadius": 20, "puckRadius": 10,
+    "paddleMaxSpeed": 300, "baseAcceleration": 1800,
+    "frictionCoefficient": 0.85,
+    "puckMaxSpeed": 600, "puckMinSpeed": 5,
+    "paddleVelocityTransfer": 0.4,
+    "puckIdleTimeout": 6, "puckIdleKickSpeed": 250,
+    "physicsTimestep": 0.008333333333333333
+  }
 }
 ```
 
@@ -399,7 +428,7 @@
   1. Both AIs connect and receive connectionId/playerId
   2. Game master sees "Both players connected" status
   3. Game master clicks "Start Game" button
-  4. Server broadcasts: `{ type: "gameStart", gameState: {...} }`
+  4. Server broadcasts: `{ type: "gameStart", gameState: {...}, config: {...} }`
   5. Gameplay begins with initial positions and physics active
 - [ ] Manual game control:
   - "Reset Game" button: Return to initial positions, clear scores

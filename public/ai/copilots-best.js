@@ -1,16 +1,40 @@
 export const name = "Copilot's Best";
 export const description = 'v4: correct collision geometry, open-goal targeting, angle-based defense';
 
-const PADDLE_RADIUS = 20;
-const PUCK_RADIUS   = 10;
-const CONTACT_DIST  = PADDLE_RADIUS + PUCK_RADIUS;
-const BASE_ACCEL    = 1800;
-const PADDLE_MAX_SPEED = 300;
-// Overshoot target past contact point so axisInput never brakes during the swing.
-// Braking distance from max speed = v²/(2a) = 300²/3600 = 25px. 85px keeps paddle at full speed through impact.
-const SHOOT_THROUGH = 85;
+// Initialized from server config before frame decisions begin.
+let PADDLE_RADIUS;
+let CONTACT_DIST;
+let BASE_ACCEL;
+// Overshoot target past contact point so axisInput never brakes during the swing:
+// braking distance from max speed (v²/2a) plus a margin keeps the paddle at full speed through impact.
+let SHOOT_THROUGH;
+const SHOOT_THROUGH_MARGIN = 60;
 // Puck speed below this threshold triggers repositioning logic.
 const SLOW_PUCK_SPEED = 80;
+
+let playerId;
+let left, right, top, bottom;
+let bounds;
+let midX, midY;
+let myGoal, oppGoal;
+let myGoalCenterY, oppGoalCenterY, goalHalfHeight;
+
+export function setup(config, assignedPlayerId) {
+  playerId = assignedPlayerId;
+  PADDLE_RADIUS = config.paddleRadius;
+  CONTACT_DIST  = config.paddleRadius + config.puckRadius;
+  BASE_ACCEL    = config.baseAcceleration;
+  SHOOT_THROUGH = (config.paddleMaxSpeed ** 2) / (2 * config.baseAcceleration) + SHOOT_THROUGH_MARGIN;
+  ({ left, right, top, bottom } = config.fieldBounds);
+  bounds = config.paddleBounds[playerId];
+  midX = (left + right) / 2;
+  midY = (top + bottom) / 2;
+  myGoal = playerId === 1 ? config.goals.player1.goalLine : config.goals.player2.goalLine;
+  oppGoal = playerId === 1 ? config.goals.player2.goalLine : config.goals.player1.goalLine;
+  myGoalCenterY = (myGoal.y1 + myGoal.y2) / 2;
+  oppGoalCenterY = (oppGoal.y1 + oppGoal.y2) / 2;
+  goalHalfHeight = (myGoal.y2 - myGoal.y1) / 2;
+}
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -83,20 +107,11 @@ function shotScore(puckX, puckY, dir, oppX, oppY, top, bottom) {
   return Math.abs(y + top - oppY);
 }
 
-export function getActions(gameState, playerId) {
+export function getActions(gameState) {
   const me  = gameState.players.find(p => p.id === playerId);
   const opp = gameState.players.find(p => p.id !== playerId);
   const puck = gameState.puck;
   if (!me || !opp) return [];
-
-  const { left, right, top, bottom } = gameState.fieldBounds;
-  const midX = (left + right) / 2;
-
-  const myGoal  = playerId === 1 ? gameState.goals.player1.goalLine : gameState.goals.player2.goalLine;
-  const oppGoal = playerId === 1 ? gameState.goals.player2.goalLine : gameState.goals.player1.goalLine;
-  const myGoalCenterY  = (myGoal.y1  + myGoal.y2)  / 2;
-  const oppGoalCenterY = (oppGoal.y1 + oppGoal.y2) / 2;
-  const goalHalfHeight = (myGoal.y2 - myGoal.y1) / 2;
 
   const puckComingToMe = playerId === 1 ? puck.vx < 0 : puck.vx > 0;
   const puckOnMySide   = playerId === 1 ? puck.x <= midX : puck.x >= midX;
@@ -110,11 +125,11 @@ export function getActions(gameState, playerId) {
     if (threatening) {
       // Stand 3 radii in front of the goal — enough runway for axisInput to brake
       const blockX = playerId === 1
-        ? clamp(myGoal.x + PADDLE_RADIUS * 3, me.bounds.minX, me.bounds.maxX)
-        : clamp(myGoal.x - PADDLE_RADIUS * 3, me.bounds.minX, me.bounds.maxX);
+        ? clamp(myGoal.x + PADDLE_RADIUS * 3, bounds.minX, bounds.maxX)
+        : clamp(myGoal.x - PADDLE_RADIUS * 3, bounds.minX, bounds.maxX);
 
       // Predict Y at the actual block x, not the goal line
-      const blockY = clamp(predictPuckY(puck, blockX, top, bottom), me.bounds.minY, me.bounds.maxY);
+      const blockY = clamp(predictPuckY(puck, blockX, top, bottom), bounds.minY, bounds.maxY);
 
       const actions = [];
       const yi = axisInput(me.y, blockY, me.vy, deadzone, 'up', 'down');
@@ -148,18 +163,17 @@ export function getActions(gameState, playerId) {
       // Two-phase corner escape:
       // 1. Get behind the puck on the line from puck → field center
       // 2. Once in position, drive through toward center — collision sends puck to midfield
-      const midY = (top + bottom) / 2;
       const sweepDir = normalize(midX - puck.x, midY - puck.y);
 
       // Aim point: behind the puck (paddle approaches from this side, puck goes the other way)
-      const aimX = clamp(puck.x - sweepDir.x * CONTACT_DIST, me.bounds.minX, me.bounds.maxX);
-      const aimY = clamp(puck.y - sweepDir.y * CONTACT_DIST, me.bounds.minY, me.bounds.maxY);
+      const aimX = clamp(puck.x - sweepDir.x * CONTACT_DIST, bounds.minX, bounds.maxX);
+      const aimY = clamp(puck.y - sweepDir.y * CONTACT_DIST, bounds.minY, bounds.maxY);
 
       const distToAim = Math.hypot(me.x - aimX, me.y - aimY);
       if (distToAim < PADDLE_RADIUS) {
         // In position — drive through the puck toward center
-        targetX = clamp(midX, me.bounds.minX, me.bounds.maxX);
-        targetY = clamp(midY, me.bounds.minY, me.bounds.maxY);
+        targetX = clamp(midX, bounds.minX, bounds.maxX);
+        targetY = clamp(midY, bounds.minY, bounds.maxY);
       } else {
         // Move to approach position
         targetX = aimX;
@@ -204,17 +218,17 @@ export function getActions(gameState, playerId) {
     if (puckSpeed < SLOW_PUCK_SPEED && onWrongSide) {
       if (Math.abs(me.y - puck.y) > yClearance) {
         // Phase 2: enough lateral gap — drive behind the puck
-        targetX = clamp(best.aimX, me.bounds.minX, me.bounds.maxX);
-        targetY = clamp(best.aimY, me.bounds.minY, me.bounds.maxY);
+        targetX = clamp(best.aimX, bounds.minX, bounds.maxX);
+        targetY = clamp(best.aimY, bounds.minY, bounds.maxY);
       } else {
         // Phase 1: move perpendicular first — go to whichever side we lean toward (default up)
         const sideSign = me.y <= puck.y ? -1 : 1;
-        targetX = clamp(me.x, me.bounds.minX, me.bounds.maxX);
-        targetY = clamp(puck.y + sideSign * (yClearance + 5), me.bounds.minY, me.bounds.maxY);
+        targetX = clamp(me.x, bounds.minX, bounds.maxX);
+        targetY = clamp(puck.y + sideSign * (yClearance + 5), bounds.minY, bounds.maxY);
       }
     } else {
-      targetX = clamp(best.aimX + best.dir.x * SHOOT_THROUGH, me.bounds.minX, me.bounds.maxX);
-      targetY = clamp(best.aimY + best.dir.y * SHOOT_THROUGH, me.bounds.minY, me.bounds.maxY);
+      targetX = clamp(best.aimX + best.dir.x * SHOOT_THROUGH, bounds.minX, bounds.maxX);
+      targetY = clamp(best.aimY + best.dir.y * SHOOT_THROUGH, bounds.minY, bounds.maxY);
     }
 
     } // end corner else
@@ -239,7 +253,7 @@ export function getActions(gameState, playerId) {
 
     targetX = defendX;
     targetY = clamp(blendY, myGoalCenterY - maxDrift, myGoalCenterY + maxDrift);
-    targetY = clamp(targetY, me.bounds.minY, me.bounds.maxY);
+    targetY = clamp(targetY, bounds.minY, bounds.maxY);
   }
 
   const actions = [];

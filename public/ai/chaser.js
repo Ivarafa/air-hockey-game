@@ -1,7 +1,13 @@
 export const name = 'The Chaser';
 export const description = 'Always moves directly toward the puck';
 
-export function getActions(gameState, playerId) {
+let playerId;
+
+export function setup(_config, assignedPlayerId) {
+  playerId = assignedPlayerId;
+}
+
+export function getActions(gameState) {
   const me = gameState.players.find(p => p.id === playerId);
   const puck = gameState.puck;
 

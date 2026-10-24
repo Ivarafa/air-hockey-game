@@ -15,6 +15,9 @@ const entries = [];
 for (const file of files) {
   const mod = await import(pathToFileURL(join(AI_DIR, file)).href);
   if (typeof mod.getActions !== 'function') continue;
+  if (typeof mod.setup !== 'function') {
+    throw new Error(`${file} must export setup(config, playerId)`);
+  }
 
   entries.push({
     name: typeof mod.name === 'string' ? mod.name : file.replace('.js', ''),

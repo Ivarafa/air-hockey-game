@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Game } from './Game';
-import { GAME_CONFIG } from '../types';
+import { BOT_CONFIG, GAME_CONFIG } from '../types';
 
 vi.mock('./Renderer', () => ({ Renderer: vi.fn() }));
 
@@ -278,5 +278,26 @@ describe('idle puck recovery', () => {
     advance(timeoutSteps);
 
     expect(random).not.toHaveBeenCalled();
+  });
+});
+
+describe('bot config geometry', () => {
+  it('matches the geometry the game actually uses', () => {
+    const state = createGame().getSerializableState();
+
+    expect(state.fieldBounds).toEqual(BOT_CONFIG.fieldBounds);
+    expect(state.goals).toEqual(BOT_CONFIG.goals);
+    expect(state.players[0].bounds).toEqual(BOT_CONFIG.paddleBounds[1]);
+    expect(state.players[1].bounds).toEqual(BOT_CONFIG.paddleBounds[2]);
+  });
+
+  it('does not let game state mutate the shared config', () => {
+    const state = createGame().getSerializableState();
+
+    state.fieldBounds.left = -1;
+    state.players[0].bounds.maxX = -1;
+
+    expect(BOT_CONFIG.fieldBounds.left).toBe(GAME_CONFIG.FIELD_MARGIN);
+    expect(BOT_CONFIG.paddleBounds[1].maxX).toBe(GAME_CONFIG.CANVAS_WIDTH / 2);
   });
 });

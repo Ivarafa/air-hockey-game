@@ -1,5 +1,5 @@
 import type { AppState, GameMode } from '../types';
-import { GAME_CONFIG } from '../types';
+import { BOT_CONFIG, GAME_CONFIG } from '../types';
 import { Game } from '../core/Game';
 import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
@@ -217,7 +217,7 @@ export class AppController {
     if (!this.wsManager?.isReadyToStart()) return;
     const mode = this.wsManager.getMode();
     this.launchGame(mode);
-    this.wsManager.sendStartGame(this.game.getSerializableState());
+    this.wsManager.sendStartGame(this.game.getSerializableState(), BOT_CONFIG);
   }
 
   private launchGame(mode: GameMode): void {

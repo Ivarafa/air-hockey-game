@@ -57,6 +57,7 @@ ws.on('message', (raw) => {
       console.log('\n[server] *** GAME STARTED ***');
       lastState = msg.gameState;
       printStateSummary(msg.gameState);
+      console.log('  Config:', msg.config ? JSON.stringify(msg.config) : '(none)');
       printPrompt();
       break;
 

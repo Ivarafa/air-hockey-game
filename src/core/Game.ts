@@ -1,5 +1,5 @@
-import type { GameState, GameMode, GameAction, Bounds, SerializableGameState } from '../types';
-import { GAME_CONFIG } from '../types';
+import type { GameState, GameMode, GameAction, SerializableGameState } from '../types';
+import { GAME_CONFIG, FIELD_BOUNDS, GOALS, PADDLE_BOUNDS } from '../types';
 import { Renderer } from './Renderer';
 import { Player } from '../entities/Player';
 import { Puck } from '../entities/Puck';
@@ -24,22 +24,8 @@ export class Game {
     this.renderer = new Renderer(canvas);
     this.collisionSystem = new CollisionSystem();
     
-    const player1Bounds: Bounds = {
-      minX: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PADDLE_RADIUS,
-      maxX: GAME_CONFIG.CANVAS_WIDTH / 2,
-      minY: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PADDLE_RADIUS,
-      maxY: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT - GAME_CONFIG.PADDLE_RADIUS
-    };
-
-    const player2Bounds: Bounds = {
-      minX: GAME_CONFIG.CANVAS_WIDTH / 2,
-      maxX: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH - GAME_CONFIG.PADDLE_RADIUS,
-      minY: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.PADDLE_RADIUS,
-      maxY: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT - GAME_CONFIG.PADDLE_RADIUS
-    };
-
-    this.player1 = new Player(1, 200, 300, player1Bounds);
-    this.player2 = new Player(2, 600, 300, player2Bounds);
+    this.player1 = new Player(1, 200, 300, { ...PADDLE_BOUNDS[1] });
+    this.player2 = new Player(2, 600, 300, { ...PADDLE_BOUNDS[2] });
     this.puck = new Puck(400, 300);
   }
 
@@ -220,27 +206,10 @@ export class Game {
       gameState: this.gameState,
       timestamp: Date.now(),
       frameNumber: this.frameNumber,
-      fieldBounds: {
-        left: GAME_CONFIG.FIELD_MARGIN,
-        right: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
-        top: GAME_CONFIG.FIELD_MARGIN,
-        bottom: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_HEIGHT,
-      },
+      fieldBounds: { ...FIELD_BOUNDS },
       goals: {
-        player1: {
-          goalLine: {
-            x: GAME_CONFIG.FIELD_MARGIN,
-            y1: GAME_CONFIG.GOAL_OPENING_Y_START,
-            y2: GAME_CONFIG.GOAL_OPENING_Y_END,
-          },
-        },
-        player2: {
-          goalLine: {
-            x: GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH,
-            y1: GAME_CONFIG.GOAL_OPENING_Y_START,
-            y2: GAME_CONFIG.GOAL_OPENING_Y_END,
-          },
-        },
+        player1: { goalLine: { ...GOALS.player1.goalLine } },
+        player2: { goalLine: { ...GOALS.player2.goalLine } },
       },
     };
   }
