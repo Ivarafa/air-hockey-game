@@ -6,8 +6,13 @@
   },
   {
     "name": "Copilot's Best",
-    "description": "Predictive interception with wall bounce simulation, physics-aware braking, and offensive aiming",
+    "description": "v4: correct collision geometry, open-goal targeting, angle-based defense",
     "file": "./ai/copilots-best.js"
+  },
+  {
+    "name": "demo",
+    "description": "Plays to win: intercepts the puck, falls back to defend its own goal, and aims shots at the open side of the opponent's goal",
+    "file": "./ai/demo.js"
   },
   {
     "name": "Striker",
