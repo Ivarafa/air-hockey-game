@@ -48,6 +48,7 @@ wss.on('connection', (ws: WebSocket) => {
         for (const ai of connections.getConnectedAis()) {
           router.notifyGame({ type: 'aiConnected', connectionId: ai.connectionId, name: ai.name });
         }
+        router.syncGameClient();
       } else if (msg.type === 'aiConnect') {
         const name = typeof msg.name === 'string' ? msg.name.trim() : '';
         if (name.length > 40 || /[\u0000-\u001f\u007f]/.test(name)) {
@@ -86,12 +87,13 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (role === 'game') {
       if (connections.removeGameClient(ws)) {
-        router.clearMatch();
+        router.handleGameDisconnect();
         console.log('[server] Game client disconnected');
       }
     } else if (role === 'ai' && myConnectionId !== null) {
       const ai = connections.removeAi(myConnectionId);
       if (ai) {
+        router.handleAiDisconnect(ai.playerId);
         console.log(`[server] AI disconnected: ${ai.name} (${ai.connectionId})`);
         router.notifyGame({ type: 'aiDisconnected', connectionId: ai.connectionId, playerId: ai.playerId });
       }
@@ -110,7 +112,10 @@ const heartbeatInterval = setInterval(() => {
   });
 }, 30_000);
 
-wss.on('close', () => clearInterval(heartbeatInterval));
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
+  router.clearMatch();
+});
 
 httpServer.listen(PORT, () => {
   console.log(`[server] Game available at http://localhost:${PORT}`);

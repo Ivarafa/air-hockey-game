@@ -1,41 +1,56 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InputManager } from './InputManager';
-import type { Game } from './Game';
 
 describe('human control selection', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('maps WASD and arrows to their selected slots and leaves bot actions alone on blur', () => {
+  it('sends full actions to the selected human slots and releases them on pause or blur', () => {
     const document = new EventTarget();
     const window = new EventTarget();
     vi.stubGlobal('document', document);
     vi.stubGlobal('window', window);
-    const first = { addAction: vi.fn(), removeAction: vi.fn(), setActions: vi.fn() };
-    const second = { addAction: vi.fn(), removeAction: vi.fn(), setActions: vi.fn() };
-    const game = { getPlayer1: () => first, getPlayer2: () => second } as unknown as Game;
-    const input = new InputManager(game, ['human2', 'human1']);
+    const send = vi.fn();
+    const input = new InputManager(['human2', 'human1'], send);
 
-    function key(code: string) {
-      const event = new Event('keydown', { cancelable: true });
+    function key(type: string, code: string) {
+      const event = new Event(type, { cancelable: true });
       Object.defineProperty(event, 'code', { value: code });
       document.dispatchEvent(event);
     }
 
-    key('KeyW');
-    key('ArrowLeft');
-    expect(second.addAction).toHaveBeenCalledWith('up');
-    expect(first.addAction).toHaveBeenCalledWith('left');
-    input.dispose();
-
-    first.setActions.mockClear();
-    second.setActions.mockClear();
-    const botMatch = new InputManager(game, ['bot-id', 'human2']);
-    key('KeyW');
-    key('ArrowLeft');
-    expect(second.addAction).toHaveBeenCalledWith('left');
+    key('keydown', 'KeyW');
+    key('keydown', 'KeyD');
+    expect(send).toHaveBeenLastCalledWith(2, ['up', 'right']);
+    key('keyup', 'KeyW');
+    expect(send).toHaveBeenLastCalledWith(2, ['right']);
+    key('keydown', 'ArrowLeft');
+    expect(send).toHaveBeenLastCalledWith(1, ['left']);
+    input.setEnabled(false);
+    expect(send).toHaveBeenCalledWith(1, []);
+    expect(send).toHaveBeenCalledWith(2, []);
+    send.mockClear();
+    key('keydown', 'ArrowDown');
+    expect(send).not.toHaveBeenCalled();
+    input.setEnabled(true);
     window.dispatchEvent(new Event('blur'));
-    expect(first.setActions).not.toHaveBeenCalled();
-    expect(second.setActions).toHaveBeenCalledWith([]);
-    botMatch.dispose();
+    expect(send).toHaveBeenCalledWith(1, []);
+    expect(send).toHaveBeenCalledWith(2, []);
+    input.dispose();
+  });
+
+  it('does not send human inputs to a bot slot', () => {
+    const document = new EventTarget();
+    const window = new EventTarget();
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('window', window);
+    const send = vi.fn();
+    const input = new InputManager(['bot-id', 'human2'], send);
+    const event = new Event('keydown');
+    Object.defineProperty(event, 'code', { value: 'KeyW' });
+    document.dispatchEvent(event);
+    expect(send).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('blur'));
+    expect(send).toHaveBeenCalledExactlyOnceWith(2, []);
+    input.dispose();
   });
 });

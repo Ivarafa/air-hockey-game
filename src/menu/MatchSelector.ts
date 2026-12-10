@@ -72,10 +72,9 @@ export class MatchSelector {
   private renderStatus(): void {
     const [player1, player2] = this.getPlayers();
     const valid = !!player1 && !!player2 && player1 !== player2;
-    const humanOnly = [player1, player2].every(player => player === 'human1' || player === 'human2');
-    this.startButton.disabled = this.pending || !valid || (!this.connected && !humanOnly);
+    this.startButton.disabled = this.pending || !valid || !this.connected;
     this.status.textContent = this.error || (this.pending ? 'Starting match...' :
       !valid ? 'Select two different players.' :
-      this.connected ? 'Server connected.' : 'Server disconnected; local human games are available.');
+      this.connected ? 'Server connected.' : 'Server disconnected; reconnecting...');
   }
 }

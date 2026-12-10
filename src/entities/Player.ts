@@ -1,17 +1,15 @@
-import type { Vector2D, GameAction, Bounds } from '../types';
-import { GAME_CONFIG } from '../types';
-import { Entity } from './Entity';
+import type { Vector2D, GameAction, Bounds } from '../types.ts';
+import { GAME_CONFIG } from '../types.ts';
+import { Entity } from './Entity.ts';
 
 export class Player extends Entity {
   public readonly id: number;
-  public readonly color: string;
   public readonly bounds: Bounds;
   private activeActions: Set<GameAction> = new Set();
 
   constructor(id: number, x: number, y: number, bounds: Bounds) {
     super(x, y, GAME_CONFIG.PADDLE_RADIUS);
     this.id = id;
-    this.color = id === 1 ? GAME_CONFIG.COLORS.PLAYER1_PADDLE : GAME_CONFIG.COLORS.PLAYER2_PADDLE;
     this.bounds = bounds;
   }
 
@@ -103,10 +101,4 @@ export class Player extends Entity {
     this.clampToBounds();
   }
 
-  public render(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = this.color;
-    ctx.beginPath();
-    ctx.arc(this.position.x, this.position.y, this.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
 }

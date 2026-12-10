@@ -1,7 +1,7 @@
-import type { Vector2D } from '../types';
-import { GAME_CONFIG } from '../types';
-import type { Entity } from '../entities/Entity';
-import type { Player } from '../entities/Player';
+import type { Vector2D } from '../types.ts';
+import { GAME_CONFIG } from '../types.ts';
+import type { Entity } from '../entities/Entity.ts';
+import type { Player } from '../entities/Player.ts';
 
 // Reflection: CollisionSystem follows SRP by handling only collision detection
 // and response. It's separate from game logic and entity management.

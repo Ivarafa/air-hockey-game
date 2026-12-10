@@ -1,116 +1,73 @@
 import type { GameAction } from '../types';
-import type { Game } from '../core/Game';
 
 export class InputManager {
-  private keyState: Map<string, boolean> = new Map();
-  private game: Game;
-  private disposed = false;
+  private readonly keyState = new Set<string>();
   private readonly players: [string, string];
-  
-  // Event handler references for removal on dispose
-  private keyDownHandler: (event: KeyboardEvent) => void;
-  private keyUpHandler: (event: KeyboardEvent) => void;
-  private contextMenuHandler: (event: Event) => void;
-  private blurHandler: () => void;
+  private readonly sendActions: (playerId: 1 | 2, actions: GameAction[]) => void;
+  private enabled = true;
+  private disposed = false;
 
-  private readonly keyMappings: Record<string, { player: number; action: GameAction }> = {
-    'KeyW': { player: 1, action: 'up' as GameAction },
-    'KeyA': { player: 1, action: 'left' as GameAction },
-    'KeyS': { player: 1, action: 'down' as GameAction },
-    'KeyD': { player: 1, action: 'right' as GameAction },
-    'ArrowUp': { player: 2, action: 'up' as GameAction },
-    'ArrowLeft': { player: 2, action: 'left' as GameAction },
-    'ArrowDown': { player: 2, action: 'down' as GameAction },
-    'ArrowRight': { player: 2, action: 'right' as GameAction }
+  private readonly keyMappings: Record<string, { human: string; action: GameAction }> = {
+    KeyW: { human: 'human1', action: 'up' },
+    KeyA: { human: 'human1', action: 'left' },
+    KeyS: { human: 'human1', action: 'down' },
+    KeyD: { human: 'human1', action: 'right' },
+    ArrowUp: { human: 'human2', action: 'up' },
+    ArrowLeft: { human: 'human2', action: 'left' },
+    ArrowDown: { human: 'human2', action: 'down' },
+    ArrowRight: { human: 'human2', action: 'right' },
   };
 
-  constructor(game: Game, players: [string, string] = ['human1', 'human2']) {
-    this.game = game;
-    this.players = players;
-    
-    this.keyDownHandler = this.handleKeyDown.bind(this);
-    this.keyUpHandler = this.handleKeyUp.bind(this);
-    this.contextMenuHandler = (e) => e.preventDefault();
-    this.blurHandler = this.clearAllKeys.bind(this);
-    
-    this.setupEventListeners();
-  }
+  private readonly keydownHandler = (event: KeyboardEvent): void => this.handleKey(event, true);
+  private readonly keyupHandler = (event: KeyboardEvent): void => this.handleKey(event, false);
+  private readonly blurHandler = (): void => this.clearAllKeys();
+  private readonly contextMenuHandler = (event: Event): void => event.preventDefault();
 
-  private setupEventListeners(): void {
-    document.addEventListener('keydown', this.keyDownHandler);
-    document.addEventListener('keyup', this.keyUpHandler);
+  constructor(players: [string, string], sendActions: (playerId: 1 | 2, actions: GameAction[]) => void) {
+    this.players = players;
+    this.sendActions = sendActions;
+    document.addEventListener('keydown', this.keydownHandler);
+    document.addEventListener('keyup', this.keyupHandler);
     document.addEventListener('contextmenu', this.contextMenuHandler);
     window.addEventListener('blur', this.blurHandler);
   }
 
-  private handleKeyDown(event: KeyboardEvent): void {
-    if (this.disposed) return;
-    try {
-      const key = event.code;
-      if (this.keyMappings[key]) event.preventDefault();
-      if (!this.keyState.get(key)) {
-        this.keyState.set(key, true);
-        this.processKeyChange(key, true);
-      }
-    } catch (error) {
-      console.error('Error handling key down:', error);
-    }
+  public setEnabled(enabled: boolean): void {
+    if (this.enabled && !enabled) this.clearAllKeys();
+    this.enabled = enabled;
   }
 
-  private handleKeyUp(event: KeyboardEvent): void {
-    if (this.disposed) return;
-    
-    try {
-      const key = event.code;
-      
-      if (this.keyMappings[key]) {
-        event.preventDefault();
-      }
-
-      this.keyState.set(key, false);
-      this.processKeyChange(key, false);
-    } catch (error) {
-      console.error('Error handling key up:', error);
-    }
-  }
-
-  private processKeyChange(key: string, isPressed: boolean): void {
-    const mapping = this.keyMappings[key];
+  private handleKey(event: KeyboardEvent, pressed: boolean): void {
+    if (this.disposed || !this.enabled) return;
+    const mapping = this.keyMappings[event.code];
     if (!mapping) return;
-
-    const slot = this.players.indexOf(`human${mapping.player}`);
+    const slot = this.players.indexOf(mapping.human);
     if (slot === -1) return;
-    const player = slot === 0 ? this.game.getPlayer1() : this.game.getPlayer2();
-    if (player) {
-      if (isPressed) {
-        player.addAction(mapping.action);
-      } else {
-        player.removeAction(mapping.action);
-      }
-    }
+    event.preventDefault();
+    if (this.keyState.has(event.code) === pressed) return;
+    if (pressed) this.keyState.add(event.code);
+    else this.keyState.delete(event.code);
+    const actions = [...this.keyState]
+      .map(key => this.keyMappings[key])
+      .filter(item => item.human === mapping.human)
+      .map(item => item.action);
+    this.sendActions(slot === 0 ? 1 : 2, actions);
   }
 
   private clearAllKeys(): void {
     this.keyState.clear();
-    if (this.players[0] === 'human1' || this.players[0] === 'human2') this.game.getPlayer1().setActions([]);
-    if (this.players[1] === 'human1' || this.players[1] === 'human2') this.game.getPlayer2().setActions([]);
-  }
-
-  public getKeyState(key: string): boolean {
-    return this.keyState.get(key) || false;
+    this.players.forEach((player, index) => {
+      if (player === 'human1' || player === 'human2') this.sendActions(index === 0 ? 1 : 2, []);
+    });
   }
 
   public dispose(): void {
     if (this.disposed) return;
-    try {
-      document.removeEventListener('keydown', this.keyDownHandler);
-      document.removeEventListener('keyup', this.keyUpHandler);
-      document.removeEventListener('contextmenu', this.contextMenuHandler);
-      window.removeEventListener('blur', this.blurHandler);
-      this.clearAllKeys();
-      this.disposed = true;
-    } catch (error) {
-      console.error('Error during InputManager disposal:', error);
-    }
+    document.removeEventListener('keydown', this.keydownHandler);
+    document.removeEventListener('keyup', this.keyupHandler);
+    document.removeEventListener('contextmenu', this.contextMenuHandler);
+    window.removeEventListener('blur', this.blurHandler);
+    this.clearAllKeys();
+    this.disposed = true;
   }
 }

@@ -1,12 +1,10 @@
-import type { GameState, GameAction, SerializableGameState } from '../types';
-import { GAME_CONFIG, FIELD_BOUNDS, GOALS, PADDLE_BOUNDS } from '../types';
-import { Renderer } from './Renderer';
-import { Player } from '../entities/Player';
-import { Puck } from '../entities/Puck';
-import { CollisionSystem } from './CollisionSystem';
+import type { GameState, GameAction, SerializableGameState } from '../types.ts';
+import { GAME_CONFIG, FIELD_BOUNDS, GOALS, PADDLE_BOUNDS } from '../types.ts';
+import { Player } from '../entities/Player.ts';
+import { Puck } from '../entities/Puck.ts';
+import { CollisionSystem } from './CollisionSystem.ts';
 
 export class Game {
-  private renderer: Renderer;
   private player1: Player;
   private player2: Player;
   private puck: Puck;
@@ -17,8 +15,7 @@ export class Game {
   private accumulator = 0;
   private puckIdleTime = 0;
   private frameNumber = 0;
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new Renderer(canvas);
+  constructor() {
     this.collisionSystem = new CollisionSystem();
     
     this.player1 = new Player(1, 200, 300, { ...PADDLE_BOUNDS[1] });
@@ -27,28 +24,24 @@ export class Game {
   }
 
   public update(currentTime: number): void {
-    try {
-      const deltaTime = (currentTime - this.lastTime) / 1000;
-      this.lastTime = currentTime;
+    const deltaTime = (currentTime - this.lastTime) / 1000;
+    this.lastTime = currentTime;
 
-      if (deltaTime > GAME_CONFIG.MAX_DELTA_TIME) return;
+    if (deltaTime > GAME_CONFIG.MAX_DELTA_TIME) return;
 
-      if (this.gameState !== 'ongoing') {
-        this.accumulator = 0;
-        return;
-      }
-
-      const step = GAME_CONFIG.PHYSICS_TIMESTEP;
-      this.accumulator += deltaTime;
-      // Epsilon absorbs floating-point drift from millisecond timestamps.
-      while (this.accumulator >= step - 1e-9 && this.gameState === 'ongoing') {
-        this.step(step);
-        this.accumulator -= step;
-      }
-      this.frameNumber++;
-    } catch (error) {
-      console.error('Error in game update:', error);
+    if (this.gameState !== 'ongoing') {
+      this.accumulator = 0;
+      return;
     }
+
+    const step = GAME_CONFIG.PHYSICS_TIMESTEP;
+    this.accumulator += deltaTime;
+    // Epsilon absorbs floating-point drift from millisecond timestamps.
+    while (this.accumulator >= step - 1e-9 && this.gameState === 'ongoing') {
+      this.step(step);
+      this.accumulator -= step;
+    }
+    this.frameNumber++;
   }
 
   private step(deltaTime: number): void {
@@ -59,15 +52,6 @@ export class Game {
     if (!this.checkGoals()) {
       this.recoverIdlePuck(deltaTime);
     }
-  }
-
-  public render(): void {
-    this.renderer.clear();
-    this.renderer.drawField();
-    const ctx = this.renderer.getContext();
-    this.player1.render(ctx);
-    this.player2.render(ctx);
-    this.puck.render(ctx);
   }
 
   // Public interface for input system

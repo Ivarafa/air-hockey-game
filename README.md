@@ -18,5 +18,13 @@ The current WebSocket server supports one game, not multiple isolated lobbies.
 Select Human 1 (WASD), Human 2 (arrow keys), or a connected bot for each side
 before starting. Each selection must be different.
 
+The server runs the simulation, including human-only games, so a connection to
+the server is required. Bot-only matches continue if the game page closes.
+Matches with humans pause and release human controls when the game page
+disconnects; they resume when a game page reconnects unless manually paused.
+The page reconnects automatically and restores the current match, including a
+completed match. Returning to the menu ends the match. Restarting the server
+loses the current match.
+
 See [participant bot clients](clients/README.md) for standalone JavaScript and
 Python clients, setup instructions, and the bot API.

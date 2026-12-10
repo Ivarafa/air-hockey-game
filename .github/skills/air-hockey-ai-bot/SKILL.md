@@ -50,7 +50,7 @@ if (!me) return [];
 ```
 
 ## `config` (static geometry + physics — never hardcode them)
-The game sends a static `config` once with `startGame`. The server validates it against a fixed schema (allowlisted keys, own properties, finite numbers at every leaf), caches it, and delivers it in the `gameStart` message to selected bots. The runner in [test-ai.html](../../../public/test-ai.html) passes it to `setup(config, playerId)` only when non-null; it is never passed to `getActions`. Values come from `GAME_CONFIG` in [src/types.ts](../../../src/types.ts) via `BOT_CONFIG`:
+The server creates a static `config` and delivers it in the `gameStart` message to selected bots. The runner in [test-ai.html](../../../public/test-ai.html) passes it to `setup(config, playerId)` only when non-null; it is never passed to `getActions`. Values come from `GAME_CONFIG` in [src/types.ts](../../../src/types.ts) via `BOT_CONFIG`:
 
 ```
 config.fieldBounds  { left, right, top, bottom }         — wall positions
@@ -68,7 +68,7 @@ config.physicsTimestep                        — fixed physics step (seconds)
 
 Braking distance formula: `v² / (2 * config.baseAcceleration)` — use it to decide when to reverse-thrust instead of overshooting a target (see `axisInput` pattern below).
 
-To expose a new constant: add it to `BotConfig`/`BOT_CONFIG` in [src/types.ts](../../../src/types.ts) **and** to `BOT_CONFIG_SCHEMA` in [server/types.ts](../../../server/types.ts) — the server drops the whole config if the shape doesn't match (a unit test guards this).
+To expose a new constant: add it to `BotConfig`/`BOT_CONFIG` in [src/types.ts](../../../src/types.ts) and update the config schema and its tests in [server/types.ts](../../../server/types.ts).
 
 ## Reference implementations (study in this order)
 1. [chaser.js](../../../public/ai/chaser.js) — simplest possible bot: move toward the puck on both axes with a deadzone. Start here to understand the basics.
@@ -83,7 +83,7 @@ To expose a new constant: add it to `BotConfig`/`BOT_CONFIG` in [src/types.ts](.
 
 ## Common pitfalls
 - Forgetting step 3 (manifest regeneration) — the bot exists but never shows up in the UI.
-- Blocking the frame (heavy synchronous math/loops) — bots run on the same event-loop tick as the server's game loop.
+- Blocking the bot client with heavy synchronous math/loops — decisions may arrive too late for the next server frame.
 - Not clamping targets to `config.paddleBounds[playerId]` before comparing positions — causes jittery movement decisions even though the server clamps the final position anyway.
 - Hardcoding "my side" as `playerId === 1 ? left-side : right-side` coordinates instead of deriving it from `config.fieldBounds` / `config.goals` — paddles can be reassigned between P1/P2 slots mid-session.
 

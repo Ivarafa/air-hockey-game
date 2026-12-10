@@ -1,5 +1,5 @@
-import { GAME_CONFIG } from '../types';
-import { Entity } from './Entity';
+import { GAME_CONFIG } from '../types.ts';
+import { Entity } from './Entity.ts';
 
 export class Puck extends Entity {
   constructor(x: number, y: number) {
@@ -21,13 +21,6 @@ export class Puck extends Entity {
 
     // Update position
     this.updatePosition(deltaTime);
-  }
-
-  public render(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = GAME_CONFIG.COLORS.PUCK;
-    ctx.beginPath();
-    ctx.arc(this.position.x, this.position.y, this.radius, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   // Reset puck position and velocity (used after goals)

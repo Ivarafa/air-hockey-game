@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Game } from './Game';
 import { BOT_CONFIG, GAME_CONFIG } from '../types';
 
-vi.mock('./Renderer', () => ({ Renderer: vi.fn() }));
-
 function createGame(): Game {
-  return new Game({} as HTMLCanvasElement);
+  return new Game();
 }
 
 function expectNoOverlaps(game: Game): void {

@@ -1,6 +1,6 @@
-import type { AppState } from '../types';
-import { BOT_CONFIG, GAME_CONFIG } from '../types';
-import { Game } from '../core/Game';
+import type { AppState, SerializableGameState } from '../types';
+import { GAME_CONFIG } from '../types';
+import { Renderer } from './Renderer';
 import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
 import { WebSocketManager } from './WebSocketManager';
@@ -8,14 +8,14 @@ import { MatchSelector } from '../menu/MatchSelector';
 
 export class AppController {
   private canvas: HTMLCanvasElement;
-  private game: Game;
+  private renderer: Renderer;
+  private gameState: SerializableGameState | null = null;
   private menuManager: MenuManager;
   private matchSelector: MatchSelector;
   private gameInputManager: InputManager | null = null;
   private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
-  private pendingPlayers: [string, string] | null = null;
-  private activePlayers: [string, string] | null = null;
+  private connectionWarning = document.querySelector<HTMLElement>('#connection-warning')!;
   
   // Event listener references kept for removal on dispose
   private keydownHandler: (event: KeyboardEvent) => void;
@@ -24,7 +24,7 @@ export class AppController {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.game = new Game(canvas);
+    this.renderer = new Renderer(canvas);
     this.menuManager = new MenuManager(canvas);
     this.matchSelector = new MatchSelector(
       players => this.startMatch(players),
@@ -71,7 +71,7 @@ export class AppController {
     if (this.disposed) return;
     
     try {
-      if (this.currentState === 'game' && this.game.getGameState() === 'paused') {
+      if (this.currentState === 'game' && this.gameState?.gameState === 'paused') {
         this.handlePauseMenuClick(event);
       }
     } catch (error) {
@@ -109,17 +109,17 @@ export class AppController {
   private handleGameInput(event: KeyboardEvent): void {
     if (event.code === 'Escape') {
       event.preventDefault();
-      if (this.game.getGameState() === 'paused') {
+      if (this.gameState?.gameState === 'paused') {
         this.resumeGame();
-      } else if (this.game.getGameState() === 'ongoing') {
+      } else if (this.gameState?.gameState === 'ongoing') {
         this.pauseGame();
-      } else if (this.game.getGameState() === 'done') {
+      } else if (this.gameState?.gameState === 'done') {
         this.returnToMainMenu();
       }
       return;
     }
 
-    if (this.game.getGameState() === 'paused') {
+    if (this.gameState?.gameState === 'paused') {
       this.handlePauseMenuInput(event);
       return;
     }
@@ -170,30 +170,24 @@ export class AppController {
       onConnectionsChanged: bots => this.matchSelector.updateConnections(bots),
       onStatusChanged: connected => {
         this.matchSelector.setConnected(connected);
+        this.connectionWarning.hidden = connected || this.currentState !== 'game';
         if (!connected) {
-          this.pendingPlayers = null;
-          if (this.activePlayers) {
-            this.activePlayers.forEach((player, index) => {
-              if (player !== 'human1' && player !== 'human2') this.game.applyApiActions(index === 0 ? 1 : 2, []);
-            });
-          }
+          this.gameInputManager?.setEnabled(false);
         }
       },
-      onAiDisconnected: playerId => {
-        if (playerId) this.game.applyApiActions(playerId, []);
-      },
-      onAiActions: (playerId, actions) => {
-        this.game.applyApiActions(playerId, actions);
-      },
-      onMatchStarted: () => {
-        if (!this.pendingPlayers) return;
-        const players = this.pendingPlayers;
-        this.pendingPlayers = null;
+      onMatchStarted: (players, state) => {
         this.matchSelector.setPending(false);
-        this.launchGame(players);
+        this.launchGame(players, state);
       },
+      onNoActiveMatch: () => {
+        if (this.currentState === 'game') {
+          this.showMainMenu();
+          this.matchSelector.showError('The server no longer has the previous match.');
+        }
+      },
+      onGameState: state => this.updateGameState(state),
       onMatchError: message => {
-        this.pendingPlayers = null;
+        if (this.currentState === 'game') this.returnToMainMenu();
         this.matchSelector.showError(message);
       },
     });
@@ -202,19 +196,15 @@ export class AppController {
 
   private startMatch(players: [string, string]): void {
     if (!players[0] || !players[1] || players[0] === players[1]) return;
-    this.game = new Game(this.canvas);
     if (this.wsManager?.isConnected()) {
-      this.pendingPlayers = players;
       this.matchSelector.setPending(true);
-      this.wsManager.sendStartGame(players, this.game.getSerializableState(), BOT_CONFIG);
-    } else if (players.every(player => player === 'human1' || player === 'human2')) {
-      this.launchGame(players);
+      this.wsManager.sendStartGame(players);
     } else {
-      this.matchSelector.showError('Connect to the server before starting a bot match.');
+      this.matchSelector.showError('Connect to the server before starting a match.');
     }
   }
 
-  private launchGame(players: [string, string]): void {
+  private launchGame(players: [string, string], state: SerializableGameState): void {
     try {
       this.currentState = 'game';
 
@@ -222,55 +212,58 @@ export class AppController {
         this.gameInputManager.dispose();
       }
 
-      this.activePlayers = players;
-      this.gameInputManager = new InputManager(this.game, players);
+      this.gameInputManager = new InputManager(players, (playerId, actions) => {
+        if (this.wsManager?.isConnected()) this.wsManager.sendHumanActions(playerId, actions);
+      });
       this.matchSelector.setVisible(false);
+      this.connectionWarning.hidden = true;
+      this.updateGameState(state);
 
       console.log('Game started', players);
     } catch (error) {
       console.error('Error starting game:', error);
       this.returnToMainMenu();
+      this.matchSelector.showError('Could not display the match. Please try again.');
     }
   }
 
   private pauseGame(): void {
-    this.game.togglePause();
-    this.menuManager.showPauseMenu();
+    if (this.wsManager?.isConnected()) this.wsManager.sendPause();
   }
 
   private resumeGame(): void {
-    this.game.togglePause();
+    if (this.wsManager?.isConnected()) this.wsManager.sendResume();
   }
 
   private returnToMainMenu(): void {
+    if (!this.wsManager?.isConnected()) return;
+    this.wsManager.sendEndGame();
+    this.showMainMenu();
+  }
+
+  private showMainMenu(): void {
     this.currentState = 'menu';
-    if (this.wsManager?.isConnected()) this.wsManager.sendEndGame();
     this.gameInputManager?.dispose();
     this.gameInputManager = null;
-    this.activePlayers = null;
+    this.gameState = null;
+    this.connectionWarning.hidden = true;
     this.menuManager.showMainMenu();
     this.matchSelector.setVisible(true);
   }
-
-
-
-  public update(currentTime: number): void {
-    if (this.currentState === 'game') {
-      this.game.update(currentTime);
-
-      if (this.wsManager?.isConnected() && this.game.getGameState() === 'ongoing') {
-        this.wsManager.sendGameState(this.game.getSerializableState());
-      }
-    }
+  private updateGameState(state: SerializableGameState): void {
+    const previous = this.gameState?.gameState;
+    this.gameState = state;
+    if (state.gameState === 'paused' && previous !== 'paused') this.menuManager.showPauseMenu();
+    this.gameInputManager?.setEnabled(state.gameState === 'ongoing' && !!this.wsManager?.isConnected());
   }
 
   public render(): void {
     if (this.currentState === 'menu') {
       this.menuManager.render();
     } else if (this.currentState === 'game') {
-      this.game.render();
+      if (this.gameState) this.renderer.drawGame(this.gameState);
 
-      if (this.game.getGameState() === 'paused') {
+      if (this.gameState?.gameState === 'paused') {
         this.menuManager.render();
       }
     }
@@ -281,10 +274,7 @@ export class AppController {
   }
 
   public getCurrentScore(): { player1: number; player2: number } | null {
-    if (this.currentState === 'game') {
-      return this.game.getScore();
-    }
-    return null;
+    return this.currentState === 'game' ? this.gameState?.score ?? null : null;
   }
 
   public start(): void {

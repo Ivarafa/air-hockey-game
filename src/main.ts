@@ -37,8 +37,7 @@ function main(): void {
   }
 
   // Main application loop
-  function appLoop(currentTime: number): void {
-    app.update(currentTime);
+  function appLoop(): void {
     app.render();
     updateScoreDisplay();
     requestAnimationFrame(appLoop);

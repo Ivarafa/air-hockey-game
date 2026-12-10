@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../types';
+import type { SerializableGameState } from '../types';
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
@@ -26,6 +27,23 @@ export class Renderer {
     this.drawCenterLine();
     this.drawGoalPockets();
     this.drawGoalNets();
+  }
+
+  public drawGame(state: SerializableGameState): void {
+    this.clear();
+    this.drawField();
+    for (const player of state.players) {
+      this.drawCircle(player.x, player.y, GAME_CONFIG.PADDLE_RADIUS,
+        player.id === 1 ? GAME_CONFIG.COLORS.PLAYER1_PADDLE : GAME_CONFIG.COLORS.PLAYER2_PADDLE);
+    }
+    this.drawCircle(state.puck.x, state.puck.y, GAME_CONFIG.PUCK_RADIUS, GAME_CONFIG.COLORS.PUCK);
+  }
+
+  private drawCircle(x: number, y: number, radius: number, color: string): void {
+    this.ctx.fillStyle = color;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, radius, 0, Math.PI * 2);
+    this.ctx.fill();
   }
 
   private drawFieldBackground(): void {

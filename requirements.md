@@ -296,12 +296,12 @@
   2. Server sends: `{ type: "connected", connectionId: "uuid-string", playerId: null, config: null }`
   3. AI stores connectionId for future message authentication
   4. Selected bots receive `reassigned` with their player ID, then `gameStart` with config
-- [ ] Game state broadcast: `{ type: "gameState", gameState: {...}, timestamp: number }`
+- [ ] Game state broadcast: `{ type: "gameState", ...state }`, where `state.gameState` is the match status
 - [x] Game config distribution: static geometry and physics/size constants are sent once per game, not per frame
-  - Game client sends `{ type: "startGame", players: [player1, player2], gameState: {...}, config: {...} }`, with player values `human1`, `human2`, or bot connection IDs, and `config` built from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`)
+  - Game client sends `{ type: "startGame", players: [player1, player2] }`, with player values `human1`, `human2`, or bot connection IDs. The server creates the simulation and builds config from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`).
   - Field bounds, goal lines and per-player paddle bounds are defined once (`FIELD_BOUNDS`, `GOALS`, `PADDLE_BOUNDS` in `src/types.ts`) and used by both the game and `config`, so they cannot diverge
-  - Server validates `config` against a fixed schema: only allowlisted keys, own properties, nested objects where expected and finite numbers at every leaf. An invalid config rejects the match.
-  - Server caches the validated config and sends it in `gameStart` only to selected bots; the cache is cleared when the game ends or the game client disconnects
+  - Server sends config in `gameStart` only to selected bots. Browser-supplied state and config are not used.
+  - The server keeps running bot-only matches if the game client disconnects. Matches with humans pause and clear human actions on disconnect; reconnecting resumes them unless manually paused.
   - Geometry: `fieldBounds` `{ left, right, top, bottom }`, `goals.player1|player2.goalLine` `{ x, y1, y2 }`, `paddleBounds["1"|"2"]` `{ minX, maxX, minY, maxY }`
   - Physics/size: `paddleRadius`, `puckRadius`, `paddleMaxSpeed`, `baseAcceleration`, `frictionCoefficient`, `puckMaxSpeed`, `puckMinSpeed`, `paddleVelocityTransfer`, `puckIdleTimeout`, `puckIdleKickSpeed`, `physicsTimestep`
   - Bots export synchronous `setup(config, playerId)` and `getActions(gameState)`. Setup stores static geometry/physics, computes derived values and resets per-game state; frame decisions receive only the current game state.
@@ -392,7 +392,7 @@
   "timestamp": 1635724800000
 }
 
-// Game Start Notification (config is null if the game client sent none or an invalid one)
+// Game Start Notification (config is supplied by the server)
 {
   "type": "gameStart",
   "message": "Game starting!",

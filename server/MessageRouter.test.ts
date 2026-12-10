@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { ConnectionManager } from './ConnectionManager.ts';
 import { MessageRouter } from './MessageRouter.ts';
@@ -77,10 +77,17 @@ describe('sanitizeBotConfig', () => {
   });
 });
 
-describe('MessageRouter config distribution', () => {
+describe('authoritative match routing', () => {
+  let router: MessageRouter;
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    router?.clearMatch();
+    vi.useRealTimers();
+  });
+
   function setup() {
     const connections = new ConnectionManager();
-    const router = new MessageRouter(connections);
+    router = new MessageRouter(connections);
     const aiSocket = fakeSocket();
     const gameSocket = fakeSocket();
     connections.registerGameClient(gameSocket);
@@ -88,52 +95,22 @@ describe('MessageRouter config distribution', () => {
     return { router, aiSocket, gameSocket, ai, connections };
   }
 
-  it('relays validated config to AIs in gameStart and caches it', () => {
-    const { router, aiSocket, ai } = setup();
-
-    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: { frameNumber: 0 }, config: { ...BOT_CONFIG, extra: 1 } });
-
+  it('creates server-owned state and config instead of trusting the game client', () => {
+    const { router, aiSocket, gameSocket, ai } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: { frameNumber: 999 }, config: { paddleRadius: 999 } });
     const [, gameStart] = sentMessages(aiSocket);
     expect(gameStart.type).toBe('gameStart');
     expect(gameStart.config).toEqual(BOT_CONFIG);
-    expect(router.getGameConfig()).toEqual(BOT_CONFIG);
+    expect(gameStart.gameState).toMatchObject({ score: { player1: 0, player2: 0 }, puck: { x: 400, y: 300 } });
+    expect(sentMessages(gameSocket)[0]).toMatchObject({ type: 'matchStarted', players: ['human1', ai.connectionId] });
   });
 
-  it('rejects a game with invalid config without assigning players', () => {
-    const { router, aiSocket, gameSocket, ai } = setup();
-
-    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: { paddleRadius: 'big' } });
-
-    expect(sentMessages(aiSocket)).toEqual([]);
-    expect(sentMessages(gameSocket)[0].type).toBe('matchError');
-    expect(ai.playerId).toBeNull();
-    expect(router.getGameConfig()).toBeNull();
-  });
-
-  it('does not change cached config on per-frame gameState messages', () => {
-    const { router, ai } = setup();
-    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: BOT_CONFIG });
-
-    router.handleGameMessage({ type: 'gameState', config: { ...BOT_CONFIG, paddleRadius: 999 } });
-
-    expect(router.getGameConfig()).toEqual(BOT_CONFIG);
-  });
-
-  it('clears cached config', () => {
-    const { router, ai } = setup();
-    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: BOT_CONFIG });
-
-    router.clearGameConfig();
-
-    expect(router.getGameConfig()).toBeNull();
-  });
-
-  it('routes frames and actions only to selected bots, and clears assignments at match end', () => {
+  it('routes server-generated frames and actions only to selected players', () => {
     const { router, ai, aiSocket, gameSocket, connections } = setup();
     const otherSocket = fakeSocket();
     const other = connections.registerAi(otherSocket);
     const third = connections.registerAi(fakeSocket());
-    router.handleGameMessage({ type: 'startGame', players: [other.connectionId, ai.connectionId], gameState: {}, config: BOT_CONFIG });
+    router.handleGameMessage({ type: 'startGame', players: [other.connectionId, ai.connectionId] });
     expect(other.playerId).toBe(1);
     expect(ai.playerId).toBe(2);
     expect(third.playerId).toBeNull();
@@ -141,14 +118,19 @@ describe('MessageRouter config distribution', () => {
     otherSocket.send.mockClear();
     gameSocket.send.mockClear();
 
-    router.handleGameMessage({ type: 'gameState', frameNumber: 1 });
+    router.handleGameMessage({ type: 'gameState', frameNumber: 999 });
+    router.handleGameMessage({ type: 'humanActions', playerId: 2, actions: ['left'] });
+    router.handleAiMessage({ type: 'actions', connectionId: third.connectionId, actions: ['left'] }, third.connectionId);
+    router.handleAiMessage({ type: 'actions', connectionId: other.connectionId, actions: ['left'] }, ai.connectionId);
+    router.handleAiMessage({ type: 'actions', connectionId: ai.connectionId, actions: ['right'] }, ai.connectionId);
+    vi.advanceTimersByTime(40);
     expect(sentMessages(aiSocket)[0].type).toBe('gameState');
     expect(sentMessages(otherSocket)[0].type).toBe('gameState');
     expect(sentMessages(third.ws as ReturnType<typeof fakeSocket>).some(message => message.type === 'gameState')).toBe(false);
-    router.handleAiMessage({ type: 'actions', connectionId: third.connectionId, actions: ['left'] }, third.connectionId);
-    expect(sentMessages(gameSocket)).toEqual([]);
-    router.handleAiMessage({ type: 'actions', connectionId: ai.connectionId, actions: ['right'] }, ai.connectionId);
-    expect(sentMessages(gameSocket)).toEqual([{ type: 'aiActions', playerId: 2, actions: ['right'] }]);
+    expect(sentMessages(gameSocket).at(-1)).toMatchObject({
+      type: 'gameState',
+      players: [{ id: 1, activeActions: [] }, { id: 2, activeActions: ['right'] }],
+    });
     router.handleGameMessage({ type: 'endGame' });
     expect(ai.playerId).toBeNull();
     expect(other.playerId).toBeNull();
@@ -157,10 +139,75 @@ describe('MessageRouter config distribution', () => {
 
   it('rejects duplicate or disconnected selections without changing the existing match', () => {
     const { router, ai, gameSocket } = setup();
-    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, 'human2'], config: BOT_CONFIG });
-    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, ai.connectionId], config: BOT_CONFIG });
-    router.handleGameMessage({ type: 'startGame', players: ['missing', 'human2'], config: BOT_CONFIG });
+    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, ai.connectionId] });
+    router.handleGameMessage({ type: 'startGame', players: ['missing', 'human2'] });
+    expect(ai.playerId).toBeNull();
+    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, 'human2'] });
+    router.handleGameMessage({ type: 'startGame', players: ['human1', 'human2'] });
     expect(ai.playerId).toBe(1);
-    expect(sentMessages(gameSocket).map(message => message.type)).toEqual(['matchStarted', 'matchError', 'matchError']);
+    expect(sentMessages(gameSocket).map(message => message.type)).toEqual(['matchError', 'matchError', 'matchStarted', 'matchError']);
+  });
+
+  it('keeps bot-only matches running without a game client and restores the current state on reconnect', () => {
+    const { router, ai, aiSocket, gameSocket, connections } = setup();
+    const other = connections.registerAi(fakeSocket());
+    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, other.connectionId] });
+    connections.removeGameClient(gameSocket);
+    router.handleGameDisconnect();
+    aiSocket.send.mockClear();
+    vi.advanceTimersByTime(100);
+    const states = sentMessages(aiSocket).filter(message => message.type === 'gameState');
+    expect(states.length).toBeGreaterThan(1);
+    expect(states.at(-1)?.frameNumber).toBeGreaterThan(states[0].frameNumber as number);
+    const replacement = fakeSocket();
+    connections.registerGameClient(replacement);
+    router.syncGameClient();
+    expect(sentMessages(replacement)[0]).toMatchObject({
+      type: 'matchStarted', players: [ai.connectionId, other.connectionId], gameState: { gameState: 'ongoing' },
+    });
+  });
+
+  it('pauses and clears human actions on browser disconnect, then resumes on reconnect', () => {
+    const { router, ai, aiSocket, gameSocket, connections } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human2', ai.connectionId] });
+    router.handleGameMessage({ type: 'humanActions', playerId: 1, actions: ['left'] });
+    vi.advanceTimersByTime(40);
+    connections.removeGameClient(gameSocket);
+    router.handleGameDisconnect();
+    expect(sentMessages(aiSocket).at(-1)).toMatchObject({
+      type: 'gameState', gameState: 'paused', players: [{ activeActions: [] }, {}],
+    });
+    aiSocket.send.mockClear();
+    vi.advanceTimersByTime(100);
+    expect(sentMessages(aiSocket)).toEqual([]);
+    const replacement = fakeSocket();
+    connections.registerGameClient(replacement);
+    router.syncGameClient();
+    expect(sentMessages(replacement)[0]).toMatchObject({ type: 'matchStarted', gameState: { gameState: 'ongoing' } });
+  });
+
+  it('preserves a manually paused game across browser reconnect', () => {
+    const { router, ai, gameSocket, connections } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId] });
+    router.handleGameMessage({ type: 'pauseGame' });
+    connections.removeGameClient(gameSocket);
+    router.handleGameDisconnect();
+    const replacement = fakeSocket();
+    connections.registerGameClient(replacement);
+    router.syncGameClient();
+    expect(sentMessages(replacement)[0]).toMatchObject({ gameState: { gameState: 'paused' } });
+  });
+
+  it('reports when there is no match and stops the timer after ending one', () => {
+    const { router, ai, aiSocket, gameSocket } = setup();
+    router.syncGameClient();
+    expect(sentMessages(gameSocket).at(-1)).toEqual({ type: 'noActiveMatch' });
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId] });
+    router.handleGameMessage({ type: 'endGame' });
+    aiSocket.send.mockClear();
+    vi.advanceTimersByTime(100);
+    expect(sentMessages(aiSocket)).toEqual([]);
+    router.syncGameClient();
+    expect(sentMessages(gameSocket).at(-1)).toEqual({ type: 'noActiveMatch' });
   });
 });

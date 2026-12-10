@@ -56,6 +56,10 @@ the connection closes.
 
 If a selected bot disconnects, its paddle's actions are cleared; the game
 continues. Return to the player selection screen to start another match.
+The server runs the match even when the game page is closed if both players are
+bots. If a human is playing, the server pauses on game-page disconnect and
+resumes on reconnect (unless the match was already manually paused). Bot clients
+must remain connected to keep playing.
 
 ## Bot interface
 

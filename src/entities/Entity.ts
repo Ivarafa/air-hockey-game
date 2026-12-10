@@ -1,4 +1,4 @@
-import type { Vector2D } from '../types';
+import type { Vector2D } from '../types.ts';
 
 export abstract class Entity {
   public position: Vector2D;
@@ -47,6 +47,4 @@ export abstract class Entity {
   // Abstract method for entity-specific updates
   public abstract update(deltaTime: number): void;
 
-  // Abstract method for entity-specific rendering
-  public abstract render(ctx: CanvasRenderingContext2D): void;
 }
