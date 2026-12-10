@@ -15,12 +15,20 @@
       </div>
       <canvas id="gameCanvas" width="800" height="600"></canvas>
       <p id="connection-warning" role="status" hidden>Connection lost. Reconnecting...</p>
+      <section id="lobby-selector" aria-label="Lobby">
+        <button id="create-lobby" type="button">Create lobby</button>
+        <label>Lobby code <input id="lobby-code-input" maxlength="12" autocomplete="off" /></label>
+        <button id="join-lobby" type="button">Join lobby</button>
+        <p id="lobby-status" role="status"></p>
+      </section>
       <section id="match-selector" aria-label="Match setup" hidden>
+        <p>Lobby code: <strong id="current-lobby-code"></strong></p>
         <label>Player 1 <select id="player1-select"></select></label>
         <label>Player 2 <select id="player2-select"></select></label>
         <p id="match-status" role="status"></p>
         <button id="start-match" type="button">Start game</button>
         <button id="show-instructions" type="button">Instructions</button>
+        <button id="leave-lobby" type="button">Leave lobby</button>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -33,7 +33,7 @@ body {
   gap: var(--score-display-gap, 20px);
 }
 
-#match-selector:not([hidden]) {
+#lobby-selector:not([hidden]), #match-selector:not([hidden]) {
   position: absolute;
   top: 190px;
   display: grid;
@@ -43,7 +43,7 @@ body {
   color: #fff;
 }
 
-#match-selector label {
+#lobby-selector label, #match-selector label {
   display: grid;
   grid-template-columns: 100px minmax(0, 1fr);
   align-items: center;
@@ -51,12 +51,12 @@ body {
   gap: 12px;
 }
 
-#match-selector select, #match-selector button {
+#lobby-selector input, #lobby-selector button, #match-selector select, #match-selector button {
   font: inherit;
   padding: 8px;
 }
 
-#match-selector p {
+#lobby-selector p, #match-selector p {
   margin: 0;
   font-size: 14px;
   min-height: 1.2em;

@@ -11,13 +11,13 @@ Install Node.js 24 or newer, then:
 
 ```sh
 cd clients/javascript
-node client.mjs
+node client.mjs LOBBY_CODE
 ```
 
-No npm packages are required. Pass a server URL as an optional argument:
-`node client.mjs wss://example.com/ws`.
+No npm packages are required. Pass a server URL as an optional second argument:
+`node client.mjs LOBBY_CODE wss://example.com/ws`.
 Change `name` in `bot.mjs`, or pass a name after the URL:
-`node client.mjs ws://localhost:8080/ws "My bot"`.
+`node client.mjs LOBBY_CODE ws://localhost:8080/ws "My bot"`.
 
 ## Python
 
@@ -28,26 +28,26 @@ client dependency:
 cd clients\python
 py -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python client.py
+.\.venv\Scripts\python client.py LOBBY_CODE
 ```
 
 On macOS/Linux, use `python3 -m venv .venv`, then
 `.venv/bin/python -m pip install -r requirements.txt` and
-`.venv/bin/python client.py`. Pass a server URL as an optional argument, for
-example `.venv/bin/python client.py wss://example.com/ws`.
+`.venv/bin/python client.py LOBBY_CODE`. Pass a server URL as an optional second
+argument, for example `.venv/bin/python client.py LOBBY_CODE wss://example.com/ws`.
 Change `name` in `bot.py`, or pass a name after the URL:
-`.\.venv\Scripts\python client.py ws://localhost:8080/ws "My bot"`.
+`.\.venv\Scripts\python client.py LOBBY_CODE ws://localhost:8080/ws "My bot"`.
 
 ## Develop and test
 
 1. Start a game server, either locally with `npm start` in the project root or
    using the hosted URL supplied by the organizer.
-2. Open the game website and run your bot clients. Select a different
+2. Open the game website, create a lobby, and use its code to run your bot
+   clients. Select a different
    human or connected bot for each player, then start the game. Human 1 uses
    WASD and Human 2 uses the arrow keys, regardless of which side is selected.
    Bot names are shown with their connection IDs to distinguish duplicates.
-   The current server supports one game at a time; it does not yet have
-   separate participant lobbies.
+   Each lobby has its own bot list and match, with one game page at a time.
 3. Edit the bot file and restart its client to try changes. Use Ctrl+C to stop.
 
 The client defaults to `ws://localhost:8080/ws`. For a hosted HTTPS server,
@@ -60,6 +60,9 @@ The server runs the match even when the game page is closed if both players are
 bots. If a human is playing, the server pauses on game-page disconnect and
 resumes on reconnect (unless the match was already manually paused). Bot clients
 must remain connected to keep playing.
+
+An empty lobby expires after five minutes. Lobby codes grant access, not
+authentication; share them only with people you trust.
 
 ## Bot interface
 

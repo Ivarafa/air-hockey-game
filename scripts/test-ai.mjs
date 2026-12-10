@@ -1,6 +1,6 @@
 /**
  * Manual AI test client
- * Usage:  node scripts/test-ai.mjs
+ * Usage:  node scripts/test-ai.mjs <lobby-code> [server-url]
  *
  * Commands (type and press Enter):
  *   left up         → send actions ["left", "up"]
@@ -13,7 +13,12 @@
 import { WebSocket } from 'ws';
 import readline from 'readline';
 
-const WS_URL = 'ws://localhost:8080';
+const lobbyCode = process.argv[2];
+if (!lobbyCode) {
+  console.error('Usage: node scripts/test-ai.mjs <lobby-code> [server-url]');
+  process.exit(1);
+}
+const WS_URL = process.argv[3] ?? 'ws://localhost:8080/ws';
 
 const ws = new WebSocket(WS_URL);
 let connectionId = null;
@@ -23,7 +28,7 @@ let lastState = null;
 ws.on('open', () => {
   console.log(`[client] Connected to ${WS_URL}`);
   // Send initial message so server assigns a player slot and responds with connectionId
-  ws.send(JSON.stringify({ type: 'aiConnect' }));
+  ws.send(JSON.stringify({ type: 'aiConnect', lobbyCode }));
   console.log('[client] Waiting for server handshake...\n');
 });
 
@@ -73,9 +78,9 @@ ws.on('message', (raw) => {
   }
 });
 
-ws.on('close', () => {
-  console.log('\n[client] Connection closed');
-  process.exit(0);
+ws.on('close', (code, reason) => {
+  console.log(`\n[client] Connection closed (${code}): ${reason}`);
+  process.exit(code === 1000 ? 0 : 1);
 });
 
 ws.on('error', (err) => {

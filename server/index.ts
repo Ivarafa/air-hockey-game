@@ -1,8 +1,8 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { ConnectionManager } from './ConnectionManager.ts';
-import { MessageRouter } from './MessageRouter.ts';
+import { LobbyManager } from './LobbyManager.ts';
+import type { Lobby } from './LobbyManager.ts';
 import { createStaticHandler } from './staticFiles.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -10,8 +10,7 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
 
-const connections = new ConnectionManager();
-const router = new MessageRouter(connections);
+const lobbies = new LobbyManager();
 
 const frontendDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
 const httpServer = createServer(await createStaticHandler(frontendDirectory));
@@ -20,6 +19,7 @@ const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
 wss.on('connection', (ws: WebSocket) => {
   let role: 'game' | 'ai' | null = null;
   let myConnectionId: string | null = null;
+  let lobby: Lobby | null = null;
 
   // Per-connection rate limiting (max 60 messages/second)
   let messageCount = 0;
@@ -39,12 +39,21 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (role === null) {
       if (msg.type === 'gameClient') {
-        if (!connections.registerGameClient(ws)) {
-          ws.close(1008, 'A game client is already connected');
+        const selected = msg.createLobby === true ? lobbies.create() : lobbies.get(msg.lobbyCode);
+        if (!selected) {
+          ws.close(1008, 'Lobby not found. Check the code or create a new lobby.');
           return;
         }
+        if (!selected.connections.registerGameClient(ws)) {
+          ws.close(1008, 'This lobby already has a game client.');
+          return;
+        }
+        lobby = selected;
+        lobbies.retain(lobby);
         role = 'game';
-        console.log('[server] Game client connected');
+        const { connections, router } = lobby;
+        console.log(`[server] Game client connected to lobby ${lobby.code}`);
+        router.notifyGame({ type: 'lobbyJoined', lobbyCode: lobby.code });
         for (const ai of connections.getConnectedAis()) {
           router.notifyGame({ type: 'aiConnected', connectionId: ai.connectionId, name: ai.name });
         }
@@ -55,6 +64,14 @@ wss.on('connection', (ws: WebSocket) => {
           ws.close(1008, 'Bot name must be at most 40 characters and contain no control characters');
           return;
         }
+        const selected = lobbies.get(msg.lobbyCode);
+        if (!selected) {
+          ws.close(1008, 'Lobby not found. Check the lobby code.');
+          return;
+        }
+        lobby = selected;
+        lobbies.retain(lobby);
+        const { connections, router } = lobby;
         const ai = connections.registerAi(ws, name || 'Bot');
         role = 'ai';
         myConnectionId = ai.connectionId;
@@ -75,16 +92,18 @@ wss.on('connection', (ws: WebSocket) => {
       return;
     }
 
-    if (role === 'game') {
-      router.handleGameMessage(msg);
-    } else if (role === 'ai' && myConnectionId !== null) {
-      router.handleAiMessage(msg, myConnectionId);
+    if (role === 'game' && lobby) {
+      lobby.router.handleGameMessage(msg);
+    } else if (role === 'ai' && myConnectionId !== null && lobby) {
+      lobby.router.handleAiMessage(msg, myConnectionId);
     }
   });
 
   ws.on('close', () => {
     clearInterval(rateLimitTimer);
 
+    if (!lobby) return;
+    const { connections, router } = lobby;
     if (role === 'game') {
       if (connections.removeGameClient(ws)) {
         router.handleGameDisconnect();
@@ -98,6 +117,7 @@ wss.on('connection', (ws: WebSocket) => {
         router.notifyGame({ type: 'aiDisconnected', connectionId: ai.connectionId, playerId: ai.playerId });
       }
     }
+    lobbies.releaseIfEmpty(lobby);
   });
 
   ws.on('error', (err: Error) => {
@@ -114,7 +134,7 @@ const heartbeatInterval = setInterval(() => {
 
 wss.on('close', () => {
   clearInterval(heartbeatInterval);
-  router.clearMatch();
+  lobbies.dispose();
 });
 
 httpServer.listen(PORT, () => {

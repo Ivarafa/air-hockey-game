@@ -292,7 +292,7 @@
   - Server assigns player ID (1 or 2) when the game host selects a bot for a match
   - Server stores connection ID → player ID mapping for security
 - [ ] Initial handshake sequence:
-  1. AI connects and sends `{ type: "aiConnect", name: "bot name" }` (name is optional, maximum 40 characters)
+  1. AI connects and sends `{ type: "aiConnect", lobbyCode: "code", name: "bot name" }` (name is optional, maximum 40 characters)
   2. Server sends: `{ type: "connected", connectionId: "uuid-string", playerId: null, config: null }`
   3. AI stores connectionId for future message authentication
   4. Selected bots receive `reassigned` with their player ID, then `gameStart` with config
@@ -327,6 +327,7 @@
 - [x] Player assignment: The game host selects connected bots for player slots
 - [ ] Connection tracking: Server maintains map of connectionId → playerId
 - [x] Allow more than two bot connections; route game data and actions only to selected bots
+- [x] Isolated lobbies: create or join with a code; each lobby has one game client, its own bots and one match. Empty lobbies expire after five minutes.
 - [ ] Action authentication: All action messages validated against stored connectionId
 - [ ] Silent failure policy: Invalid/unknown messages discarded without error response
 - [ ] Connection state tracking: "waiting", "connected", "ready", "disconnected"

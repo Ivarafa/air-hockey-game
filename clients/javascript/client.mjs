@@ -65,13 +65,13 @@ export function createMessageHandler(bot, send, log = console.log) {
   };
 }
 
-function run(url, name) {
+function run(url, name, lobbyCode) {
   const ws = new WebSocket(url);
   const handleMessage = createMessageHandler(bot, message => ws.send(JSON.stringify(message)));
   let failed = false;
   ws.addEventListener('open', () => {
     console.log(`Connected to ${url}; registering bot`);
-    ws.send(JSON.stringify({ type: 'aiConnect', name }));
+    ws.send(JSON.stringify({ type: 'aiConnect', name, lobbyCode }));
   });
   ws.addEventListener('message', event => {
     try {
@@ -90,7 +90,7 @@ function run(url, name) {
   });
   ws.addEventListener('close', event => {
     if (event.code !== 1000 && !failed) {
-      console.error(`Connection closed (${event.code}): ${event.reason}`);
+      console.error(`Connection closed (${event.code}): ${event.reason || 'No reason provided'}`);
       process.exitCode = 1;
     } else {
       console.log('Connection closed');
@@ -99,5 +99,11 @@ function run(url, name) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  run(process.argv[2] ?? 'ws://localhost:8080/ws', process.argv[3] ?? bot.name ?? 'JavaScript bot');
+  const lobbyCode = process.argv[2];
+  if (!lobbyCode) {
+    console.error('Usage: node client.mjs <lobby-code> [server-url] [bot-name]');
+    process.exitCode = 1;
+  } else {
+    run(process.argv[3] ?? 'ws://localhost:8080/ws', process.argv[4] ?? bot.name ?? 'JavaScript bot', lobbyCode);
+  }
 }

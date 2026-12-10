@@ -6,6 +6,8 @@ import { InputManager } from './InputManager';
 import { WebSocketManager } from './WebSocketManager';
 import { MatchSelector } from '../menu/MatchSelector';
 
+const LOBBY_STORAGE_KEY = 'air-hockey-lobby';
+
 export class AppController {
   private canvas: HTMLCanvasElement;
   private renderer: Renderer;
@@ -16,6 +18,8 @@ export class AppController {
   private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
   private connectionWarning = document.querySelector<HTMLElement>('#connection-warning')!;
+  private lobbySelector = document.querySelector<HTMLElement>('#lobby-selector')!;
+  private lobbyStatus = document.querySelector<HTMLElement>('#lobby-status')!;
   
   // Event listener references kept for removal on dispose
   private keydownHandler: (event: KeyboardEvent) => void;
@@ -33,6 +37,16 @@ export class AppController {
         this.menuManager.showInstructions();
       },
     );
+    document.querySelector<HTMLButtonElement>('#create-lobby')!.addEventListener('click', () => this.connectServer(null));
+    document.querySelector<HTMLButtonElement>('#join-lobby')!.addEventListener('click', () => {
+      const code = document.querySelector<HTMLInputElement>('#lobby-code-input')!.value.trim();
+      if (!code) {
+        this.lobbyStatus.textContent = 'Enter a lobby code.';
+        return;
+      }
+      this.connectServer(code);
+    });
+    document.querySelector<HTMLButtonElement>('#leave-lobby')!.addEventListener('click', () => this.leaveLobby());
     
     this.keydownHandler = this.handleKeyDown.bind(this);
     this.clickHandler = this.handleClick.bind(this);
@@ -101,7 +115,7 @@ export class AppController {
       case 'Escape':
         event.preventDefault();
         this.menuManager.handleEscape();
-        if (this.menuManager.getCurrentMenu() === 'main') this.matchSelector.setVisible(true);
+        if (this.menuManager.getCurrentMenu() === 'main' && this.wsManager?.isConnected()) this.matchSelector.setVisible(true);
         break;
     }
   }
@@ -165,11 +179,24 @@ export class AppController {
     }
   }
 
-  private connectServer(): void {
-    this.wsManager = new WebSocketManager({
+  private connectServer(lobbyCode: string | null): void {
+    if (this.wsManager) return;
+    this.lobbyStatus.textContent = 'Connecting...';
+    this.wsManager = new WebSocketManager(lobbyCode, {
+      onLobbyJoined: code => {
+        sessionStorage.setItem(LOBBY_STORAGE_KEY, code);
+        document.querySelector<HTMLElement>('#current-lobby-code')!.textContent = code;
+        this.lobbySelector.hidden = true;
+        if (this.currentState === 'menu' && this.menuManager.getCurrentMenu() === 'main') this.matchSelector.setVisible(true);
+      },
+      onLobbyError: message => {
+        this.leaveLobby();
+        this.lobbyStatus.textContent = message;
+      },
       onConnectionsChanged: bots => this.matchSelector.updateConnections(bots),
       onStatusChanged: connected => {
         this.matchSelector.setConnected(connected);
+        if (!connected && this.currentState === 'menu') this.lobbyStatus.textContent = 'Server disconnected; reconnecting...';
         this.connectionWarning.hidden = connected || this.currentState !== 'game';
         if (!connected) {
           this.gameInputManager?.setEnabled(false);
@@ -192,6 +219,18 @@ export class AppController {
       },
     });
     this.wsManager.connect();
+  }
+
+  private leaveLobby(): void {
+    this.wsManager?.disconnect();
+    this.wsManager = null;
+    sessionStorage.removeItem(LOBBY_STORAGE_KEY);
+    if (this.currentState === 'game') this.showMainMenu();
+    this.matchSelector.setVisible(false);
+    this.matchSelector.setConnected(false);
+    this.matchSelector.updateConnections([]);
+    this.lobbySelector.hidden = false;
+    this.lobbyStatus.textContent = '';
   }
 
   private startMatch(players: [string, string]): void {
@@ -279,8 +318,8 @@ export class AppController {
 
   public start(): void {
     this.menuManager.showMainMenu();
-    this.matchSelector.setVisible(true);
-    this.connectServer();
+    const lobbyCode = sessionStorage.getItem(LOBBY_STORAGE_KEY);
+    if (lobbyCode) this.connectServer(lobbyCode);
   }
 
   public dispose(): void {

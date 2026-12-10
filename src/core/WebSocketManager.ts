@@ -8,6 +8,7 @@ export interface BotConnection {
 }
 
 type ServerMessage =
+  | { type: 'lobbyJoined'; lobbyCode: string }
   | { type: 'aiConnected'; connectionId: string; name: string }
   | { type: 'aiDisconnected'; connectionId: string }
   | { type: 'matchStarted'; players: [string, string]; gameState: SerializableGameState }
@@ -16,6 +17,8 @@ type ServerMessage =
   | { type: 'matchError'; message: string };
 
 export interface WebSocketCallbacks {
+  onLobbyJoined: (lobbyCode: string) => void;
+  onLobbyError: (message: string) => void;
   onConnectionsChanged: (connections: BotConnection[]) => void;
   onStatusChanged: (connected: boolean) => void;
   onMatchStarted: (players: [string, string], state: SerializableGameState) => void;
@@ -30,8 +33,11 @@ export class WebSocketManager {
   private readonly bots = new Map<string, BotConnection>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
+  private joined = false;
+  private lobbyCode: string | null;
 
-  constructor(callbacks: WebSocketCallbacks) {
+  constructor(lobbyCode: string | null, callbacks: WebSocketCallbacks) {
+    this.lobbyCode = lobbyCode;
     this.callbacks = callbacks;
   }
 
@@ -41,8 +47,9 @@ export class WebSocketManager {
       const ws = new WebSocket(WS_URL);
       this.ws = ws;
       ws.onopen = () => {
-        ws.send(JSON.stringify({ type: 'gameClient' }));
-        this.callbacks.onStatusChanged(true);
+        ws.send(JSON.stringify(this.lobbyCode
+          ? { type: 'gameClient', lobbyCode: this.lobbyCode }
+          : { type: 'gameClient', createLobby: true }));
       };
       ws.onmessage = (event: MessageEvent<string>) => {
         try {
@@ -51,13 +58,15 @@ export class WebSocketManager {
           console.error('Invalid server message:', error);
         }
       };
-      ws.onclose = () => {
+      ws.onclose = event => {
         if (this.ws !== ws) return;
         this.ws = null;
+        this.joined = false;
         this.bots.clear();
         this.callbacks.onConnectionsChanged([]);
         this.callbacks.onStatusChanged(false);
-        this.scheduleReconnect();
+        if (event.code === 1008) this.callbacks.onLobbyError(event.reason || 'Could not join lobby.');
+        else this.scheduleReconnect();
       };
       ws.onerror = () => console.error('Game server connection failed');
     } catch (error) {
@@ -76,7 +85,7 @@ export class WebSocketManager {
   }
 
   public isConnected(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN;
+    return this.joined && this.ws?.readyState === WebSocket.OPEN;
   }
 
   public sendStartGame(players: [string, string]): void {
@@ -100,7 +109,12 @@ export class WebSocketManager {
   }
 
   private handleMessage(msg: ServerMessage): void {
-    if (msg.type === 'aiConnected') {
+    if (msg.type === 'lobbyJoined') {
+      this.lobbyCode = msg.lobbyCode;
+      this.joined = true;
+      this.callbacks.onLobbyJoined(msg.lobbyCode);
+      this.callbacks.onStatusChanged(true);
+    } else if (msg.type === 'aiConnected') {
       this.bots.set(msg.connectionId, { connectionId: msg.connectionId, name: msg.name });
       this.callbacks.onConnectionsChanged([...this.bots.values()]);
     } else if (msg.type === 'aiDisconnected') {

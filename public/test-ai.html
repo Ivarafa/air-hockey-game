@@ -213,6 +213,7 @@
   <!-- Connection -->
   <section>
     <h2>Connection</h2>
+    <label>Lobby code <input id="lobby-code" maxlength="12" autocomplete="off"></label>
     <div class="status-row">
       <div class="dot" id="status-dot"></div>
       <span id="status-text">Disconnected</span>
@@ -288,7 +289,7 @@
   <script type="module">
     import { AiRunner } from './ai-runner.js';
 
-    const WS_URL = 'ws://localhost:8080';
+    const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
     let ws = null;
     let connectionId = null;
@@ -318,6 +319,11 @@
     });
 
     function connect() {
+      const lobbyCode = document.getElementById('lobby-code').value.trim();
+      if (!lobbyCode) {
+        setStatus('error', 'Enter a lobby code');
+        return;
+      }
       setStatus('waiting', 'Connecting…');
       connectBtn.textContent = 'Disconnect';
 
@@ -325,7 +331,7 @@
 
       ws.addEventListener('open', () => {
         setStatus('waiting', 'Connected — waiting for handshake…');
-        ws.send(JSON.stringify({ type: 'aiConnect' }));
+        ws.send(JSON.stringify({ type: 'aiConnect', lobbyCode }));
         addLog('out', 'Sent aiConnect');
       });
 
@@ -336,8 +342,8 @@
         handleMessage(msg);
       });
 
-      ws.addEventListener('close', () => {
-        setStatus('', 'Disconnected');
+      ws.addEventListener('close', (event) => {
+        setStatus(event.code === 1008 ? 'error' : '', event.reason || 'Disconnected');
         connectBtn.textContent = 'Connect';
         connectionId = null;
         playerId = null;
@@ -552,8 +558,6 @@
       return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
 
-    // Auto-connect on load
-    connect();
   </script>
 </body>
 </html>

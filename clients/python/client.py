@@ -72,13 +72,14 @@ def main():
     from websockets.sync.client import connect
 
     parser = argparse.ArgumentParser(description="Connect an air hockey bot")
+    parser.add_argument("lobby_code", help="Code of the lobby to join")
     parser.add_argument("url", nargs="?", default="ws://localhost:8080/ws", help="WebSocket server URL")
     parser.add_argument("name", nargs="?", default=bot.name, help="Name shown in the player selector")
     args = parser.parse_args()
 
     with connect(args.url) as websocket:
         print(f"Connected to {args.url}; registering bot", flush=True)
-        websocket.send(json.dumps({"type": "aiConnect", "name": args.name}))
+        websocket.send(json.dumps({"type": "aiConnect", "name": args.name, "lobbyCode": args.lobby_code}))
         handler = MessageHandler(bot, lambda message: websocket.send(json.dumps(message)))
         for raw in websocket:
             handler.handle(json.loads(raw))

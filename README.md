@@ -14,9 +14,11 @@ is an optional two-process development mode: Vite provides frontend hot reload
 at `http://localhost:5173` and proxies WebSockets to the Node server. Restart
 the Node server after server changes.
 
-The current WebSocket server supports one game, not multiple isolated lobbies.
-Select Human 1 (WASD), Human 2 (arrow keys), or a connected bot for each side
-before starting. Each selection must be different.
+Create a lobby in the game page, then share its code with bot participants.
+Alternatively, join an existing lobby with its code. Each lobby has its own
+match and bot list, and supports one controlling game page at a time. Select
+Human 1 (WASD), Human 2 (arrow keys), or a bot connected to that lobby for each
+side. Each selection must be different.
 
 The server runs the simulation, including human-only games, so a connection to
 the server is required. Bot-only matches continue if the game page closes.
@@ -24,7 +26,10 @@ Matches with humans pause and release human controls when the game page
 disconnects; they resume when a game page reconnects unless manually paused.
 The page reconnects automatically and restores the current match, including a
 completed match. Returning to the menu ends the match. Restarting the server
-loses the current match.
+loses all lobbies and matches. An empty lobby is removed after five minutes;
+connected bots keep it alive even if the game page closes. Lobby codes are
+shared access codes, not authentication: anyone with a code can join as a bot
+or control the lobby when its game page is disconnected.
 
 See [participant bot clients](clients/README.md) for standalone JavaScript and
 Python clients, setup instructions, and the bot API.
