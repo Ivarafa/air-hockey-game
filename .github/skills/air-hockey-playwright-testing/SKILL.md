@@ -29,7 +29,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:5173' },
 });
 ```
-For scenarios needing WebSockets too (Player-vs-API, API-vs-API lobby), use `npm start` as the single `webServer` command and `http://localhost:8080` as its URL and base URL.
+For scenarios needing WebSockets and bot selection, use `npm start` as the single `webServer` command and `http://localhost:8080` as its URL and base URL.
 
 ## File convention
 Place specs under `e2e/*.spec.ts`.

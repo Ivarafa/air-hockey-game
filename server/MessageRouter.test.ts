@@ -82,33 +82,37 @@ describe('MessageRouter config distribution', () => {
     const connections = new ConnectionManager();
     const router = new MessageRouter(connections);
     const aiSocket = fakeSocket();
-    connections.registerAi(aiSocket);
-    return { router, aiSocket };
+    const gameSocket = fakeSocket();
+    connections.registerGameClient(gameSocket);
+    const ai = connections.registerAi(aiSocket);
+    return { router, aiSocket, gameSocket, ai, connections };
   }
 
   it('relays validated config to AIs in gameStart and caches it', () => {
-    const { router, aiSocket } = setup();
+    const { router, aiSocket, ai } = setup();
 
-    router.handleGameMessage({ type: 'startGame', gameState: { frameNumber: 0 }, config: { ...BOT_CONFIG, extra: 1 } });
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: { frameNumber: 0 }, config: { ...BOT_CONFIG, extra: 1 } });
 
-    const [gameStart] = sentMessages(aiSocket);
+    const [, gameStart] = sentMessages(aiSocket);
     expect(gameStart.type).toBe('gameStart');
     expect(gameStart.config).toEqual(BOT_CONFIG);
     expect(router.getGameConfig()).toEqual(BOT_CONFIG);
   });
 
-  it('sends null config when the game client config is invalid', () => {
-    const { router, aiSocket } = setup();
+  it('rejects a game with invalid config without assigning players', () => {
+    const { router, aiSocket, gameSocket, ai } = setup();
 
-    router.handleGameMessage({ type: 'startGame', gameState: {}, config: { paddleRadius: 'big' } });
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: { paddleRadius: 'big' } });
 
-    expect(sentMessages(aiSocket)[0].config).toBeNull();
+    expect(sentMessages(aiSocket)).toEqual([]);
+    expect(sentMessages(gameSocket)[0].type).toBe('matchError');
+    expect(ai.playerId).toBeNull();
     expect(router.getGameConfig()).toBeNull();
   });
 
   it('does not change cached config on per-frame gameState messages', () => {
-    const { router } = setup();
-    router.handleGameMessage({ type: 'startGame', gameState: {}, config: BOT_CONFIG });
+    const { router, ai } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: BOT_CONFIG });
 
     router.handleGameMessage({ type: 'gameState', config: { ...BOT_CONFIG, paddleRadius: 999 } });
 
@@ -116,11 +120,47 @@ describe('MessageRouter config distribution', () => {
   });
 
   it('clears cached config', () => {
-    const { router } = setup();
-    router.handleGameMessage({ type: 'startGame', gameState: {}, config: BOT_CONFIG });
+    const { router, ai } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], gameState: {}, config: BOT_CONFIG });
 
     router.clearGameConfig();
 
     expect(router.getGameConfig()).toBeNull();
+  });
+
+  it('routes frames and actions only to selected bots, and clears assignments at match end', () => {
+    const { router, ai, aiSocket, gameSocket, connections } = setup();
+    const otherSocket = fakeSocket();
+    const other = connections.registerAi(otherSocket);
+    const third = connections.registerAi(fakeSocket());
+    router.handleGameMessage({ type: 'startGame', players: [other.connectionId, ai.connectionId], gameState: {}, config: BOT_CONFIG });
+    expect(other.playerId).toBe(1);
+    expect(ai.playerId).toBe(2);
+    expect(third.playerId).toBeNull();
+    aiSocket.send.mockClear();
+    otherSocket.send.mockClear();
+    gameSocket.send.mockClear();
+
+    router.handleGameMessage({ type: 'gameState', frameNumber: 1 });
+    expect(sentMessages(aiSocket)[0].type).toBe('gameState');
+    expect(sentMessages(otherSocket)[0].type).toBe('gameState');
+    expect(sentMessages(third.ws as ReturnType<typeof fakeSocket>).some(message => message.type === 'gameState')).toBe(false);
+    router.handleAiMessage({ type: 'actions', connectionId: third.connectionId, actions: ['left'] }, third.connectionId);
+    expect(sentMessages(gameSocket)).toEqual([]);
+    router.handleAiMessage({ type: 'actions', connectionId: ai.connectionId, actions: ['right'] }, ai.connectionId);
+    expect(sentMessages(gameSocket)).toEqual([{ type: 'aiActions', playerId: 2, actions: ['right'] }]);
+    router.handleGameMessage({ type: 'endGame' });
+    expect(ai.playerId).toBeNull();
+    expect(other.playerId).toBeNull();
+    expect(sentMessages(aiSocket).at(-1)?.type).toBe('unassigned');
+  });
+
+  it('rejects duplicate or disconnected selections without changing the existing match', () => {
+    const { router, ai, gameSocket } = setup();
+    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, 'human2'], config: BOT_CONFIG });
+    router.handleGameMessage({ type: 'startGame', players: [ai.connectionId, ai.connectionId], config: BOT_CONFIG });
+    router.handleGameMessage({ type: 'startGame', players: ['missing', 'human2'], config: BOT_CONFIG });
+    expect(ai.playerId).toBe(1);
+    expect(sentMessages(gameSocket).map(message => message.type)).toEqual(['matchStarted', 'matchError', 'matchError']);
   });
 });

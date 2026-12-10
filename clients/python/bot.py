@@ -1,3 +1,5 @@
+name = "Python bot"
+
 player_id = None
 deadzone = 0
 

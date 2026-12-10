@@ -1,3 +1,5 @@
+export const name = 'JavaScript bot';
+
 let playerId;
 let deadzone;
 

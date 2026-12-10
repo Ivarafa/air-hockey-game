@@ -1,4 +1,4 @@
-import type { MenuOption, GameMode, LobbyStatus } from '../types';
+import type { MenuOption } from '../types';
 import { GAME_CONFIG } from '../types';
 
 export class MenuRenderer {
@@ -114,10 +114,10 @@ export class MenuRenderer {
     this.ctx.textAlign = 'left';
     
     const instructions = [
-      'PLAYER 1 CONTROLS:',
+      'HUMAN 1 CONTROLS:',
       '  W, A, S, D - Move paddle',
       '',
-      'PLAYER 2 CONTROLS:',
+      'HUMAN 2 CONTROLS:',
       '  Arrow Keys - Move paddle',
       '',
       'GAME CONTROLS:',
@@ -141,52 +141,4 @@ export class MenuRenderer {
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  // Draw lobby / connection waiting screen for API modes
-  public drawLobby(mode: GameMode, status: LobbyStatus, canStart: boolean): void {
-    this.clearCanvas();
-
-    this.ctx.textAlign = 'center';
-    this.ctx.fillStyle = '#FFFFFF';
-    this.ctx.font = 'bold 36px "Courier New", monospace';
-    this.ctx.fillText('WAITING FOR CONNECTIONS', this.canvas.width / 2, 130);
-
-    const subtitle = mode === 'api-vs-api' ? 'API vs API' : 'Player vs API';
-    this.ctx.font = '20px "Courier New", monospace';
-    this.ctx.fillStyle = '#AAAAAA';
-    this.ctx.fillText(subtitle, this.canvas.width / 2, 170);
-
-    // Player 1 status
-    const p1Label = mode === 'player-vs-api' ? 'Player 1 (Human): READY' : `Player 1: ${status.player1Connected ? 'CONNECTED' : 'Waiting...'}`;
-    this.ctx.font = '22px "Courier New", monospace';
-    this.ctx.fillStyle = (mode === 'player-vs-api' || status.player1Connected) ? '#00FF00' : '#FFFF00';
-    this.ctx.fillText(p1Label, this.canvas.width / 2, 240);
-
-    // Player 2 status
-    const p2Label = `Player 2 (API): ${status.player2Connected ? 'CONNECTED' : 'Waiting...'}`;
-    this.ctx.fillStyle = status.player2Connected ? '#00FF00' : '#FFFF00';
-    this.ctx.fillText(p2Label, this.canvas.width / 2, 285);
-
-    // Server address hint
-    this.ctx.font = '16px "Courier New", monospace';
-    this.ctx.fillStyle = '#666666';
-    this.ctx.fillText(`AI endpoint: ${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`, this.canvas.width / 2, 350);
-
-    // Start Game button
-    if (canStart) {
-      const btnHalfW = GAME_CONFIG.MENU.LOBBY_START_BTN_WIDTH / 2;
-      const btnY = GAME_CONFIG.MENU.LOBBY_START_BTN_Y;
-      const btnH = GAME_CONFIG.MENU.LOBBY_START_BTN_HEIGHT;
-      this.ctx.fillStyle = '#FFFFFF';
-      this.ctx.fillRect(this.canvas.width / 2 - btnHalfW, btnY, GAME_CONFIG.MENU.LOBBY_START_BTN_WIDTH, btnH);
-      this.ctx.fillStyle = '#000000';
-      this.ctx.font = 'bold 22px "Courier New", monospace';
-      const btnTextY = GAME_CONFIG.MENU.LOBBY_START_BTN_Y + GAME_CONFIG.MENU.LOBBY_START_BTN_HEIGHT - 11;
-      this.ctx.fillText('START GAME', this.canvas.width / 2, btnTextY);
-    }
-
-    // Back option
-    this.ctx.font = '16px "Courier New", monospace';
-    this.ctx.fillStyle = '#888888';
-    this.ctx.fillText('Press ESC to return to main menu', this.canvas.width / 2, 490);
-  }
 }

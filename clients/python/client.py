@@ -36,14 +36,23 @@ class MessageHandler:
             self.ready = False
             connection_id = message.get("connectionId")
             player_id = message.get("playerId")
-            if not isinstance(connection_id, str) or not connection_id or type(player_id) is not int or player_id not in (1, 2):
+            if not isinstance(connection_id, str) or not connection_id or (
+                player_id is not None and (type(player_id) is not int or player_id not in (1, 2))
+            ):
                 raise ValueError("Invalid player assignment")
             self.connection_id = connection_id
             self.player_id = player_id
-            self.log(f"Connected as Player {player_id}")
-            self.send_actions([])
-            if message.get("config") is not None:
-                self.setup(message["config"])
+            if player_id is None:
+                self.log(f"Connected as {connection_id}; waiting for selection")
+            else:
+                self.log(f"Assigned Player {player_id}")
+                self.send_actions([])
+                if message.get("config") is not None:
+                    self.setup(message["config"])
+        elif message_type == "unassigned":
+            self.ready = False
+            self.player_id = None
+            self.log("Waiting for selection")
         elif message_type == "gameStart":
             self.ready = False
             if not self.connection_id:
@@ -64,11 +73,12 @@ def main():
 
     parser = argparse.ArgumentParser(description="Connect an air hockey bot")
     parser.add_argument("url", nargs="?", default="ws://localhost:8080/ws", help="WebSocket server URL")
+    parser.add_argument("name", nargs="?", default=bot.name, help="Name shown in the player selector")
     args = parser.parse_args()
 
     with connect(args.url) as websocket:
         print(f"Connected to {args.url}; registering bot", flush=True)
-        websocket.send(json.dumps({"type": "aiConnect"}))
+        websocket.send(json.dumps({"type": "aiConnect", "name": args.name}))
         handler = MessageHandler(bot, lambda message: websocket.send(json.dumps(message)))
         for raw in websocket:
             handler.handle(json.loads(raw))

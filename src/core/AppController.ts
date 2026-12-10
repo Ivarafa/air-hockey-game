@@ -1,17 +1,21 @@
-import type { AppState, GameMode } from '../types';
+import type { AppState } from '../types';
 import { BOT_CONFIG, GAME_CONFIG } from '../types';
 import { Game } from '../core/Game';
 import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
 import { WebSocketManager } from './WebSocketManager';
+import { MatchSelector } from '../menu/MatchSelector';
 
 export class AppController {
   private canvas: HTMLCanvasElement;
   private game: Game;
   private menuManager: MenuManager;
+  private matchSelector: MatchSelector;
   private gameInputManager: InputManager | null = null;
   private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
+  private pendingPlayers: [string, string] | null = null;
+  private activePlayers: [string, string] | null = null;
   
   // Event listener references kept for removal on dispose
   private keydownHandler: (event: KeyboardEvent) => void;
@@ -22,6 +26,13 @@ export class AppController {
     this.canvas = canvas;
     this.game = new Game(canvas);
     this.menuManager = new MenuManager(canvas);
+    this.matchSelector = new MatchSelector(
+      players => this.startMatch(players),
+      () => {
+        this.matchSelector.setVisible(false);
+        this.menuManager.showInstructions();
+      },
+    );
     
     this.keydownHandler = this.handleKeyDown.bind(this);
     this.clickHandler = this.handleClick.bind(this);
@@ -32,10 +43,8 @@ export class AppController {
 
   private setupMenuCallbacks(): void {
     this.menuManager.setCallbacks({
-      onStartGame: (mode: GameMode) => this.startGame(mode),
       onResumeGame: () => this.resumeGame(),
       onReturnToMenu: () => this.returnToMainMenu(),
-      onLobbyStart: () => this.launchApiGame(),
     });
   }
 
@@ -62,9 +71,7 @@ export class AppController {
     if (this.disposed) return;
     
     try {
-      if (this.currentState === 'menu') {
-        this.handleMenuClick(event);
-      } else if (this.currentState === 'game' && this.game.getGameState() === 'paused') {
+      if (this.currentState === 'game' && this.game.getGameState() === 'paused') {
         this.handlePauseMenuClick(event);
       }
     } catch (error) {
@@ -73,12 +80,7 @@ export class AppController {
   }
 
   private handleMenuInput(event: KeyboardEvent): void {
-    // ESC in lobby returns to main menu
-    if (event.code === 'Escape' && this.menuManager.getCurrentMenu() === 'lobby') {
-      event.preventDefault();
-      this.returnToMainMenu();
-      return;
-    }
+    if (this.menuManager.getCurrentMenu() === 'main') return;
 
     switch (event.code) {
       case 'ArrowUp':
@@ -99,6 +101,7 @@ export class AppController {
       case 'Escape':
         event.preventDefault();
         this.menuManager.handleEscape();
+        if (this.menuManager.getCurrentMenu() === 'main') this.matchSelector.setVisible(true);
         break;
     }
   }
@@ -142,32 +145,6 @@ export class AppController {
     }
   }
 
-  private handleMenuClick(event: MouseEvent): void {
-    try {
-      const rect = this.canvas.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-
-      if (this.menuManager.getCurrentMenu() === 'main') {
-        const optionIndex = Math.floor((y - GAME_CONFIG.MENU.MAIN_MENU_START_Y) / GAME_CONFIG.MENU.MAIN_MENU_OPTION_HEIGHT);
-        if (optionIndex >= 0 && optionIndex < GAME_CONFIG.MENU.MAIN_MENU_OPTION_COUNT) {
-          this.menuManager.setSelectedIndex(optionIndex);
-          this.menuManager.selectOption();
-        }
-      } else if (this.menuManager.getCurrentMenu() === 'lobby') {
-        const btnX = this.canvas.width / 2;
-        const btnHalfW = GAME_CONFIG.MENU.LOBBY_START_BTN_WIDTH / 2;
-        const btnY = GAME_CONFIG.MENU.LOBBY_START_BTN_Y;
-        const btnH = GAME_CONFIG.MENU.LOBBY_START_BTN_HEIGHT;
-        if (x >= btnX - btnHalfW && x <= btnX + btnHalfW && y >= btnY && y <= btnY + btnH) {
-          this.menuManager.triggerLobbyStart();
-        }
-      }
-    } catch (error) {
-      console.error('Error handling menu click:', error);
-    }
-  }
-
   private handlePauseMenuClick(event: MouseEvent): void {
     try {
       const rect = this.canvas.getBoundingClientRect();
@@ -188,39 +165,56 @@ export class AppController {
     }
   }
 
-  private startGame(mode: GameMode): void {
-    if (mode === 'player-vs-player') {
-      this.launchGame(mode);
-    } else {
-      this.enterLobby(mode);
-    }
-  }
-
-  private enterLobby(mode: GameMode): void {
-    this.wsManager?.disconnect();
-    this.wsManager = new WebSocketManager(mode, {
-      onAiConnected: (_playerId) => {
-        if (this.wsManager) this.menuManager.updateLobbyStatus(this.wsManager.getLobbyStatus());
+  private connectServer(): void {
+    this.wsManager = new WebSocketManager({
+      onConnectionsChanged: bots => this.matchSelector.updateConnections(bots),
+      onStatusChanged: connected => {
+        this.matchSelector.setConnected(connected);
+        if (!connected) {
+          this.pendingPlayers = null;
+          if (this.activePlayers) {
+            this.activePlayers.forEach((player, index) => {
+              if (player !== 'human1' && player !== 'human2') this.game.applyApiActions(index === 0 ? 1 : 2, []);
+            });
+          }
+        }
       },
-      onAiDisconnected: (_playerId) => {
-        if (this.wsManager) this.menuManager.updateLobbyStatus(this.wsManager.getLobbyStatus());
+      onAiDisconnected: playerId => {
+        if (playerId) this.game.applyApiActions(playerId, []);
       },
       onAiActions: (playerId, actions) => {
         this.game.applyApiActions(playerId, actions);
       },
+      onMatchStarted: () => {
+        if (!this.pendingPlayers) return;
+        const players = this.pendingPlayers;
+        this.pendingPlayers = null;
+        this.matchSelector.setPending(false);
+        this.launchGame(players);
+      },
+      onMatchError: message => {
+        this.pendingPlayers = null;
+        this.matchSelector.showError(message);
+      },
     });
     this.wsManager.connect();
-    this.menuManager.showLobby(mode, this.wsManager.getLobbyStatus());
   }
 
-  private launchApiGame(): void {
-    if (!this.wsManager?.isReadyToStart()) return;
-    const mode = this.wsManager.getMode();
-    this.launchGame(mode);
-    this.wsManager.sendStartGame(this.game.getSerializableState(), BOT_CONFIG);
+  private startMatch(players: [string, string]): void {
+    if (!players[0] || !players[1] || players[0] === players[1]) return;
+    this.game = new Game(this.canvas);
+    if (this.wsManager?.isConnected()) {
+      this.pendingPlayers = players;
+      this.matchSelector.setPending(true);
+      this.wsManager.sendStartGame(players, this.game.getSerializableState(), BOT_CONFIG);
+    } else if (players.every(player => player === 'human1' || player === 'human2')) {
+      this.launchGame(players);
+    } else {
+      this.matchSelector.showError('Connect to the server before starting a bot match.');
+    }
   }
 
-  private launchGame(mode: GameMode): void {
+  private launchGame(players: [string, string]): void {
     try {
       this.currentState = 'game';
 
@@ -228,10 +222,11 @@ export class AppController {
         this.gameInputManager.dispose();
       }
 
-      this.game = new Game(this.canvas, mode);
-      this.gameInputManager = new InputManager(this.game, mode);
+      this.activePlayers = players;
+      this.gameInputManager = new InputManager(this.game, players);
+      this.matchSelector.setVisible(false);
 
-      console.log(`Game started in ${mode} mode`);
+      console.log('Game started', players);
     } catch (error) {
       console.error('Error starting game:', error);
       this.returnToMainMenu();
@@ -249,9 +244,12 @@ export class AppController {
 
   private returnToMainMenu(): void {
     this.currentState = 'menu';
-    this.wsManager?.disconnect();
-    this.wsManager = null;
+    if (this.wsManager?.isConnected()) this.wsManager.sendEndGame();
+    this.gameInputManager?.dispose();
+    this.gameInputManager = null;
+    this.activePlayers = null;
     this.menuManager.showMainMenu();
+    this.matchSelector.setVisible(true);
   }
 
 
@@ -260,7 +258,7 @@ export class AppController {
     if (this.currentState === 'game') {
       this.game.update(currentTime);
 
-      if (this.wsManager && this.game.getGameState() === 'ongoing') {
+      if (this.wsManager?.isConnected() && this.game.getGameState() === 'ongoing') {
         this.wsManager.sendGameState(this.game.getSerializableState());
       }
     }
@@ -291,6 +289,8 @@ export class AppController {
 
   public start(): void {
     this.menuManager.showMainMenu();
+    this.matchSelector.setVisible(true);
+    this.connectServer();
   }
 
   public dispose(): void {

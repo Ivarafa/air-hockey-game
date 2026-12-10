@@ -360,11 +360,20 @@
           connectionId = msg.connectionId;
           playerId = msg.playerId;
           setupAi(msg.config ?? null);
-          setStatus('connected', `Connected as Player ${playerId}`);
-          document.getElementById('meta-player').textContent = playerId;
+          setStatus(playerId == null ? 'waiting' : 'connected', playerId == null ? 'Connected — waiting for selection' : `Connected as Player ${playerId}`);
+          document.getElementById('meta-player').textContent = playerId ?? 'Waiting';
           document.getElementById('meta-connid').textContent = connectionId;
           metaEl.style.display = 'grid';
           addLog('in', `${msg.type} → Player ${playerId}`);
+          break;
+
+        case 'unassigned':
+          playerId = null;
+          aiRunner.clearContext();
+          showReceivedConfig(null);
+          setStatus('waiting', 'Connected — waiting for selection');
+          document.getElementById('meta-player').textContent = 'Waiting';
+          addLog('in', 'Waiting for selection');
           break;
 
         case 'gameStart':

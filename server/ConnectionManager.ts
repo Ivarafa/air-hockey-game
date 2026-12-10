@@ -1,50 +1,36 @@
 import { WebSocket } from 'ws';
 import { randomUUID } from 'crypto';
-import type { AiClient, ServerGameMode } from './types.ts';
+import type { AiClient } from './types.ts';
 
 export class ConnectionManager {
   private gameClient: WebSocket | null = null;
-  private gameMode: ServerGameMode = 'player-vs-player';
-  private readonly playerSlots: [AiClient | null, AiClient | null] = [null, null];
-  private readonly humanSlots = new Set<number>();
   private readonly aiByConnectionId = new Map<string, AiClient>();
 
-  public registerGameClient(ws: WebSocket, mode: ServerGameMode): AiClient[] {
+  public registerGameClient(ws: WebSocket): boolean {
+    if (this.gameClient) return false;
     this.gameClient = ws;
-    this.gameMode = mode;
-
-    this.humanSlots.clear();
-    if (mode === 'player-vs-api') this.humanSlots.add(0); // slot 0 = player 1 = human
-
-    return this.reassignMisplacedAis();
+    return true;
   }
 
-  public removeGameClient(): void {
+  public removeGameClient(ws: WebSocket): boolean {
+    if (this.gameClient !== ws) return false;
     this.gameClient = null;
+    return true;
   }
 
   public getGameClient(): WebSocket | null {
     return this.gameClient;
   }
 
-  public registerAi(ws: WebSocket): AiClient | null {
-    const slotIndex = this.findFreeSlot();
-    if (slotIndex === -1) return null;
-
-    const connectionId = randomUUID();
-    const playerId = (slotIndex + 1) as 1 | 2;
-    const ai: AiClient = { ws, connectionId, playerId };
-
-    this.playerSlots[slotIndex] = ai;
-    this.aiByConnectionId.set(connectionId, ai);
+  public registerAi(ws: WebSocket, name = 'Bot'): AiClient {
+    const ai: AiClient = { ws, connectionId: randomUUID(), name, playerId: null };
+    this.aiByConnectionId.set(ai.connectionId, ai);
     return ai;
   }
 
   public removeAi(connectionId: string): AiClient | null {
     const ai = this.aiByConnectionId.get(connectionId);
     if (!ai) return null;
-
-    this.playerSlots[ai.playerId - 1] = null;
     this.aiByConnectionId.delete(connectionId);
     return ai;
   }
@@ -57,34 +43,21 @@ export class ConnectionManager {
     return [...this.aiByConnectionId.values()];
   }
 
-  // --- Helpers ---
-
-  private findFreeSlot(): number {
-    if (this.playerSlots[0] === null && !this.humanSlots.has(0)) return 0;
-    if (this.playerSlots[1] === null && !this.humanSlots.has(1)) return 1;
-    return -1;
+  public assignPlayers(players: [string, string]): boolean {
+    if (players[0] === players[1]) return false;
+    for (const player of players) {
+      if (player === 'human1' || player === 'human2') continue;
+      const ai = this.aiByConnectionId.get(player);
+      if (!ai || ai.ws.readyState !== WebSocket.OPEN) return false;
+    }
+    for (const ai of this.aiByConnectionId.values()) {
+      const index = players.indexOf(ai.connectionId);
+      ai.playerId = index === 0 ? 1 : index === 1 ? 2 : null;
+    }
+    return true;
   }
 
-  private reassignMisplacedAis(): AiClient[] {
-    const reassigned: AiClient[] = [];
-
-    for (const ai of [...this.aiByConnectionId.values()]) {
-      const currentSlot = ai.playerId - 1;
-      if (!this.humanSlots.has(currentSlot)) continue;
-
-      const newSlot = this.findFreeSlot();
-      if (newSlot === -1) {
-        ai.ws.close(1008, 'Your slot is reserved for a human player');
-        this.playerSlots[currentSlot] = null;
-        this.aiByConnectionId.delete(ai.connectionId);
-      } else {
-        this.playerSlots[currentSlot] = null;
-        this.playerSlots[newSlot] = ai;
-        ai.playerId = (newSlot + 1) as 1 | 2;
-        reassigned.push(ai);
-      }
-    }
-
-    return reassigned;
+  public clearAssignments(): void {
+    for (const ai of this.aiByConnectionId.values()) ai.playerId = null;
   }
 }

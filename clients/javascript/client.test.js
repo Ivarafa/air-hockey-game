@@ -7,11 +7,12 @@ describe('bot protocol', () => {
     const send = vi.fn();
     const handle = createMessageHandler(bot, send, () => {});
 
-    handle({ type: 'connected', connectionId: 'abc', playerId: 1, config: null });
+    handle({ type: 'connected', connectionId: 'abc', playerId: null, config: null });
     handle({ type: 'gameState', frameNumber: 1 });
     expect(bot.getActions).not.toHaveBeenCalled();
 
     const config = { puckRadius: 10 };
+    handle({ type: 'reassigned', connectionId: 'abc', playerId: 1 });
     handle({ type: 'gameStart', config });
     handle({ type: 'gameState', frameNumber: 2 });
     expect(bot.setup).toHaveBeenCalledWith(config, 1);
@@ -23,6 +24,9 @@ describe('bot protocol', () => {
     expect(send).toHaveBeenLastCalledWith({ type: 'actions', connectionId: 'abc', actions: [] });
     handle({ type: 'gameStart', config });
     expect(bot.setup).toHaveBeenLastCalledWith(config, 2);
+    handle({ type: 'unassigned' });
+    handle({ type: 'gameState', frameNumber: 4 });
+    expect(bot.getActions).toHaveBeenCalledTimes(1);
   });
 
   it('sets up a bot joining an existing game and rejects invalid actions or config', () => {

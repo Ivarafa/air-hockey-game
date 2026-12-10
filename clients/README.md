@@ -16,6 +16,8 @@ node client.mjs
 
 No npm packages are required. Pass a server URL as an optional argument:
 `node client.mjs wss://example.com/ws`.
+Change `name` in `bot.mjs`, or pass a name after the URL:
+`node client.mjs ws://localhost:8080/ws "My bot"`.
 
 ## Python
 
@@ -33,13 +35,17 @@ On macOS/Linux, use `python3 -m venv .venv`, then
 `.venv/bin/python -m pip install -r requirements.txt` and
 `.venv/bin/python client.py`. Pass a server URL as an optional argument, for
 example `.venv/bin/python client.py wss://example.com/ws`.
+Change `name` in `bot.py`, or pass a name after the URL:
+`.\.venv\Scripts\python client.py ws://localhost:8080/ws "My bot"`.
 
 ## Develop and test
 
 1. Start a game server, either locally with `npm start` in the project root or
    using the hosted URL supplied by the organizer.
-2. Open the game website, select Player vs API or API vs API, and run one client
-   for each bot slot. Start the game in the lobby when the slots are filled.
+2. Open the game website and run your bot clients. Select a different
+   human or connected bot for each player, then start the game. Human 1 uses
+   WASD and Human 2 uses the arrow keys, regardless of which side is selected.
+   Bot names are shown with their connection IDs to distinguish duplicates.
    The current server supports one game at a time; it does not yet have
    separate participant lobbies.
 3. Edit the bot file and restart its client to try changes. Use Ctrl+C to stop.
@@ -48,8 +54,8 @@ The client defaults to `ws://localhost:8080/ws`. For a hosted HTTPS server,
 use its `wss://` URL. There is no automatic reconnect; restart the client if
 the connection closes.
 
-The current game does not clear a paddle's last actions when its bot
-disconnects. Pause or restart the game when stopping a bot during a match.
+If a selected bot disconnects, its paddle's actions are cleared; the game
+continues. Return to the player selection screen to start another match.
 
 ## Bot interface
 
@@ -60,8 +66,9 @@ disconnects. Pause or restart the game when stopping a bot during a match.
 Store the values your strategy needs. It runs before decisions, again at each
 game start, and when a new assignment has configuration available. Reset any
 per-game state there. The client also prints the config when setup succeeds.
-When joining before a game starts, config is not available until it starts;
-after reassignment, decisions wait for the next config.
+Connected bots wait without a player assignment until selected for a match.
+Only selected bots receive the game config and state. A bot connecting during
+a match must wait for the next match to be selected.
 
 Each state update calls `getActions`/`get_actions` with a dictionary-like
 object containing `players`, `puck`, `score`, `gameState`, and `frameNumber`.

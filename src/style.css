@@ -25,11 +25,41 @@ body {
 }
 
 #app {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: var(--score-display-gap, 20px);
+}
+
+#match-selector:not([hidden]) {
+  position: absolute;
+  top: 190px;
+  display: grid;
+  gap: 16px;
+  width: min(520px, 85%);
+  text-align: center;
+  color: #fff;
+}
+
+#match-selector label {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+}
+
+#match-selector select, #match-selector button {
+  font: inherit;
+  padding: 8px;
+}
+
+#match-selector p {
+  margin: 0;
+  font-size: 14px;
+  min-height: 1.2em;
 }
 
 .score-display {

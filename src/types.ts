@@ -95,22 +95,13 @@ export type GameState = 'ongoing' | 'paused' | 'done';
 // Application states (menu vs game)
 export type AppState = 'menu' | 'game';
 
-// Game modes as per requirements
-export type GameMode = 'player-vs-player' | 'player-vs-api' | 'api-vs-api';
-
 // Menu types
-export type MenuState = 'main' | 'instructions' | 'pause' | 'lobby';
+export type MenuState = 'main' | 'instructions' | 'pause';
 
 export interface MenuOption {
   id: string;
   label: string;
   action: () => void;
-}
-
-// Lobby / WebSocket connection status
-export interface LobbyStatus {
-  player1Connected: boolean;
-  player2Connected: boolean;
 }
 
 export interface FieldBounds {

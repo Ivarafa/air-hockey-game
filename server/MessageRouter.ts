@@ -19,26 +19,52 @@ export class MessageRouter {
     this.gameConfig = null;
   }
 
+  public clearMatch(): void {
+    this.gameConfig = null;
+    for (const ai of this.connections.getConnectedAis()) {
+      if (ai.playerId !== null) this.notifyAi(ai, { type: 'unassigned' });
+    }
+    this.connections.clearAssignments();
+  }
+
   public handleGameMessage(msg: Record<string, unknown>): void {
-    if (msg.type === 'gameState') {
+    if (msg.type === 'endGame') {
+      this.clearMatch();
+    } else if (msg.type === 'gameState' && this.gameConfig) {
       const payload = JSON.stringify(msg);
       for (const ai of this.connections.getConnectedAis()) {
-        if (ai.ws.readyState === WebSocket.OPEN) {
+        if (ai.playerId !== null && ai.ws.readyState === WebSocket.OPEN) {
           ai.ws.send(payload);
         }
       }
     } else if (msg.type === 'startGame') {
-      this.gameConfig = sanitizeBotConfig(msg.config);
+      const players = msg.players;
+      const config = sanitizeBotConfig(msg.config);
+      if (!Array.isArray(players) || players.length !== 2 ||
+          typeof players[0] !== 'string' || typeof players[1] !== 'string' ||
+          !config || !this.connections.assignPlayers([players[0], players[1]])) {
+        this.notifyGame({ type: 'matchError', message: 'Invalid or disconnected player selection' });
+        return;
+      }
+      this.gameConfig = config;
       for (const ai of this.connections.getConnectedAis()) {
-        if (ai.ws.readyState === WebSocket.OPEN) {
+        if (ai.playerId !== null && ai.ws.readyState === WebSocket.OPEN) {
+          this.notifyAi(ai, {
+            type: 'reassigned',
+            playerId: ai.playerId,
+            connectionId: ai.connectionId,
+          });
           this.sendTo(ai.ws, {
             type: 'gameStart',
             message: 'Game starting!',
             gameState: msg.gameState,
             config: this.gameConfig,
           });
+        } else {
+          this.notifyAi(ai, { type: 'unassigned' });
         }
       }
+      this.notifyGame({ type: 'matchStarted' });
     }
   }
 
@@ -47,12 +73,12 @@ export class MessageRouter {
 
     if (msg.type === 'actions') {
       const ai = this.connections.getAiByConnectionId(connectionId);
-      if (!ai) return;
+      if (!ai || ai.playerId === null) return;
 
       const rawActions = msg.actions;
       if (!Array.isArray(rawActions)) return;
 
-      const actions: GameAction[] = rawActions.filter(
+      const actions: GameAction[] = rawActions.slice(0, 8).filter(
         (a): a is GameAction => typeof a === 'string' && VALID_ACTIONS.has(a)
       );
 

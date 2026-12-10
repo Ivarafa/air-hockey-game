@@ -30,14 +30,21 @@ export function createMessageHandler(bot, send, log = console.log) {
       case 'reassigned':
         ready = false;
         if (typeof message.connectionId !== 'string' || !message.connectionId ||
-            (message.playerId !== 1 && message.playerId !== 2)) {
+            (message.playerId !== null && message.playerId !== 1 && message.playerId !== 2)) {
           throw new Error('Invalid player assignment');
         }
         connectionId = message.connectionId;
         playerId = message.playerId;
-        log(`Connected as Player ${playerId}`);
-        sendActions([]);
-        if (message.config != null) setup(message.config);
+        log(playerId === null ? `Connected as ${connectionId}; waiting for selection` : `Assigned Player ${playerId}`);
+        if (playerId !== null) {
+          sendActions([]);
+          if (message.config != null) setup(message.config);
+        }
+        break;
+      case 'unassigned':
+        ready = false;
+        playerId = null;
+        log('Waiting for selection');
         break;
       case 'gameStart':
         ready = false;
@@ -58,13 +65,13 @@ export function createMessageHandler(bot, send, log = console.log) {
   };
 }
 
-function run(url) {
+function run(url, name) {
   const ws = new WebSocket(url);
   const handleMessage = createMessageHandler(bot, message => ws.send(JSON.stringify(message)));
   let failed = false;
   ws.addEventListener('open', () => {
     console.log(`Connected to ${url}; registering bot`);
-    ws.send(JSON.stringify({ type: 'aiConnect' }));
+    ws.send(JSON.stringify({ type: 'aiConnect', name }));
   });
   ws.addEventListener('message', event => {
     try {
@@ -92,5 +99,5 @@ function run(url) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  run(process.argv[2] ?? 'ws://localhost:8080/ws');
+  run(process.argv[2] ?? 'ws://localhost:8080/ws', process.argv[3] ?? bot.name ?? 'JavaScript bot');
 }

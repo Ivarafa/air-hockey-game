@@ -6,7 +6,7 @@ description: 'Use when writing, reviewing, testing, or debugging AI bot scripts 
 # Air Hockey AI Bot Protocol
 
 ## What This Covers
-Bots plug into "API vs API" / "Player vs API" modes over the WebSocket server. Each bot is a plain ES module in `public/ai/` with no build step. It is imported once per browser page, set up when config is available, and called for decisions each server frame.
+Bots connect over WebSockets and are selected for either player slot before a match. Each bot is a plain ES module in `public/ai/` with no build step. It is imported once per browser page, set up when config is available, and called for decisions each server frame.
 
 ## Contract
 
@@ -29,7 +29,7 @@ export function getActions(gameState) {
 
 Both functions must be synchronous. `setup` receives static config and the assigned player ID; store what the bot needs and compute derived constants there, not in the frame loop. `getActions` is called once per server frame (~60/s). It must be fast — no network calls, no `await`, no heavy loops. Invalid action strings are silently dropped by the server (`VALID_ACTIONS` in [server/types.ts](../../../server/types.ts)).
 
-The runner calls setup when config and assignment become available (game start or joining mid-game), when selecting a bot, and again on new games or reassignment. Reassignment without config clears readiness and waits for the next game start. Setup must replace cached values and reset per-game strategy state on every call. Disconnects/missing config invalidate readiness; setup failures are logged and block decisions. No `getActions` calls run before successful setup. This replaces the older multi-argument `getActions` contract.
+The runner calls setup when config and assignment become available at game start, when selecting a bot, and again on new games or reassignment. Connected bots wait unassigned until selected for a match. Reassignment without config clears readiness and waits for the next game start. Setup must replace cached values and reset per-game strategy state on every call. Disconnects/missing config invalidate readiness; setup failures are logged and block decisions. No `getActions` calls run before successful setup. This replaces the older multi-argument `getActions` contract.
 
 ## `gameState` shape (per frame)
 
@@ -50,7 +50,7 @@ if (!me) return [];
 ```
 
 ## `config` (static geometry + physics — never hardcode them)
-The game sends a static `config` once with `startGame`. The server validates it against a fixed schema (allowlisted keys, own properties, finite numbers at every leaf), caches it, and delivers it in the `gameStart` message (and in `connected` for bots that join mid-game). The runner in [test-ai.html](../../../public/test-ai.html) passes it to `setup(config, playerId)` only when non-null; it is never passed to `getActions`. Values come from `GAME_CONFIG` in [src/types.ts](../../../src/types.ts) via `BOT_CONFIG`:
+The game sends a static `config` once with `startGame`. The server validates it against a fixed schema (allowlisted keys, own properties, finite numbers at every leaf), caches it, and delivers it in the `gameStart` message to selected bots. The runner in [test-ai.html](../../../public/test-ai.html) passes it to `setup(config, playerId)` only when non-null; it is never passed to `getActions`. Values come from `GAME_CONFIG` in [src/types.ts](../../../src/types.ts) via `BOT_CONFIG`:
 
 ```
 config.fieldBounds  { left, right, top, bottom }         — wall positions

@@ -1,4 +1,4 @@
-import type { GameState, GameMode, GameAction, SerializableGameState } from '../types';
+import type { GameState, GameAction, SerializableGameState } from '../types';
 import { GAME_CONFIG, FIELD_BOUNDS, GOALS, PADDLE_BOUNDS } from '../types';
 import { Renderer } from './Renderer';
 import { Player } from '../entities/Player';
@@ -17,10 +17,7 @@ export class Game {
   private accumulator = 0;
   private puckIdleTime = 0;
   private frameNumber = 0;
-  private readonly mode: GameMode;
-
-  constructor(canvas: HTMLCanvasElement, mode: GameMode = 'player-vs-player') {
-    this.mode = mode;
+  constructor(canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas);
     this.collisionSystem = new CollisionSystem();
     
@@ -163,10 +160,6 @@ export class Game {
     } else if (this.gameState === 'paused') {
       this.gameState = 'ongoing';
     }
-  }
-
-  public getMode(): GameMode {
-    return this.mode;
   }
 
   public applyApiActions(playerId: 1 | 2, actions: GameAction[]): void {

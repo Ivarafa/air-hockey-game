@@ -43,18 +43,15 @@
 
 ### Game Modes (Contest Focus)
 
-**As a contest organizer, I want AI vs AI matches for the competition**
-- [ ] **API vs API mode** (primary mode - two external AIs compete)
-- [ ] Player vs API mode (for testing and demonstration)
-- [ ] Player vs Player mode (for manual testing and local play)
+**As a contest organizer, I want to select humans or connected bots for each side**
+- [x] Support two bots, a human and a bot on either side, or two humans
+- [x] Human 1 uses WASD and Human 2 uses arrow keys, regardless of selected side
 
 ### User Interface
 
 **As a player, I want easy navigation so I can quickly start playing**
-- [ ] Main menu with player selection options:
-  - Player vs Player
-  - Player vs API
-  - API vs API
+- [x] Main menu with two independent selectors listing Human 1, Human 2 and connected bots
+- [x] Prevent the same player from occupying both slots
 - [ ] Pause menu accessible during gameplay
 - [ ] Resume/Restart/Main Menu options in pause menu
 
@@ -292,22 +289,23 @@
 - [ ] JSON message format for all communications
 - [ ] Connection establishment and ID management:
   - Server generates unique connection ID when AI connects
-  - Server assigns player ID (1 or 2) based on connection order
+  - Server assigns player ID (1 or 2) when the game host selects a bot for a match
   - Server stores connection ID → player ID mapping for security
 - [ ] Initial handshake sequence:
-  1. AI connects to WebSocket endpoint
-  2. Server sends: `{ type: "connected", connectionId: "uuid-string", playerId: 1|2 }`
+  1. AI connects and sends `{ type: "aiConnect", name: "bot name" }` (name is optional, maximum 40 characters)
+  2. Server sends: `{ type: "connected", connectionId: "uuid-string", playerId: null, config: null }`
   3. AI stores connectionId for future message authentication
+  4. Selected bots receive `reassigned` with their player ID, then `gameStart` with config
 - [ ] Game state broadcast: `{ type: "gameState", gameState: {...}, timestamp: number }`
 - [x] Game config distribution: static geometry and physics/size constants are sent once per game, not per frame
-  - Game client sends `{ type: "startGame", gameState: {...}, config: {...} }`, with `config` built from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`)
+  - Game client sends `{ type: "startGame", players: [player1, player2], gameState: {...}, config: {...} }`, with player values `human1`, `human2`, or bot connection IDs, and `config` built from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`)
   - Field bounds, goal lines and per-player paddle bounds are defined once (`FIELD_BOUNDS`, `GOALS`, `PADDLE_BOUNDS` in `src/types.ts`) and used by both the game and `config`, so they cannot diverge
-  - Server validates `config` against a fixed schema: only allowlisted keys, own properties, nested objects where expected and finite numbers at every leaf. If any field is missing or invalid, the whole config is dropped (`null`)
-  - Server caches the validated config and sends it in `gameStart`, and in `connected` for AIs that join after the game started; the cache is cleared when a game client connects or disconnects
+  - Server validates `config` against a fixed schema: only allowlisted keys, own properties, nested objects where expected and finite numbers at every leaf. An invalid config rejects the match.
+  - Server caches the validated config and sends it in `gameStart` only to selected bots; the cache is cleared when the game ends or the game client disconnects
   - Geometry: `fieldBounds` `{ left, right, top, bottom }`, `goals.player1|player2.goalLine` `{ x, y1, y2 }`, `paddleBounds["1"|"2"]` `{ minX, maxX, minY, maxY }`
   - Physics/size: `paddleRadius`, `puckRadius`, `paddleMaxSpeed`, `baseAcceleration`, `frictionCoefficient`, `puckMaxSpeed`, `puckMinSpeed`, `paddleVelocityTransfer`, `puckIdleTimeout`, `puckIdleKickSpeed`, `physicsTimestep`
   - Bots export synchronous `setup(config, playerId)` and `getActions(gameState)`. Setup stores static geometry/physics, computes derived values and resets per-game state; frame decisions receive only the current game state.
-  - Runners call setup when valid config and assignment are available: on game start, connecting mid-game, selecting a bot, and player reassignment. Each new game runs setup again; a reassignment without config waits for the next game start.
+  - Runners call setup when valid config and assignment are available at game start or when switching bots. Each new game runs setup again; a reassignment without config waits for the next game start.
   - No bot actions run before setup succeeds. Disconnects or missing/invalid config clear readiness; setup failures are logged and block actions. Switching/deactivating bots clears held actions.
   - This replaces the previous `getActions(gameState, playerId, config)` bot contract; custom bots must migrate. Bots must not hardcode geometry or constants. The `fieldBounds`, `goals` and `players[].bounds` fields stay in per-frame `gameState` for backward compatibility only.
 - [ ] AI action format: `{ type: "actions", connectionId: "uuid-string", actions: ["left", "up"], timestamp: number }`
@@ -326,9 +324,9 @@
 
 ### Connection Management & Security
 - [ ] Connection ID generation: UUID v4 for each new WebSocket connection
-- [ ] Player assignment: First connection = Player 1, Second connection = Player 2
+- [x] Player assignment: The game host selects connected bots for player slots
 - [ ] Connection tracking: Server maintains map of connectionId → playerId
-- [ ] Maximum connections: 2 simultaneous connections (additional connections rejected)
+- [x] Allow more than two bot connections; route game data and actions only to selected bots
 - [ ] Action authentication: All action messages validated against stored connectionId
 - [ ] Silent failure policy: Invalid/unknown messages discarded without error response
 - [ ] Connection state tracking: "waiting", "connected", "ready", "disconnected"
@@ -522,10 +520,9 @@
   ```
   AIR HOCKEY
   
-  [Player vs Player]
-  [Player vs API]
-  [API vs API]
-  
+  [Player 1: Human 1 / Human 2 / connected bot]
+  [Player 2: Human 1 / Human 2 / connected bot]
+  [Start game]
   [Instructions]
   ```
 - [ ] Menu styling:

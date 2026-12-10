@@ -1,11 +1,11 @@
-import type { GameAction, GameMode } from '../types';
+import type { GameAction } from '../types';
 import type { Game } from '../core/Game';
 
 export class InputManager {
   private keyState: Map<string, boolean> = new Map();
   private game: Game;
   private disposed = false;
-  private readonly mode: GameMode;
+  private readonly players: [string, string];
   
   // Event handler references for removal on dispose
   private keyDownHandler: (event: KeyboardEvent) => void;
@@ -24,9 +24,9 @@ export class InputManager {
     'ArrowRight': { player: 2, action: 'right' as GameAction }
   };
 
-  constructor(game: Game, mode: GameMode = 'player-vs-player') {
+  constructor(game: Game, players: [string, string] = ['human1', 'human2']) {
     this.game = game;
-    this.mode = mode;
+    this.players = players;
     
     this.keyDownHandler = this.handleKeyDown.bind(this);
     this.keyUpHandler = this.handleKeyUp.bind(this);
@@ -78,10 +78,9 @@ export class InputManager {
     const mapping = this.keyMappings[key];
     if (!mapping) return;
 
-    if (mapping.player === 2 && this.mode !== 'player-vs-player') return;
-    if (mapping.player === 1 && this.mode === 'api-vs-api') return;
-
-    const player = mapping.player === 1 ? this.game.getPlayer1() : this.game.getPlayer2();
+    const slot = this.players.indexOf(`human${mapping.player}`);
+    if (slot === -1) return;
+    const player = slot === 0 ? this.game.getPlayer1() : this.game.getPlayer2();
     if (player) {
       if (isPressed) {
         player.addAction(mapping.action);
@@ -93,8 +92,8 @@ export class InputManager {
 
   private clearAllKeys(): void {
     this.keyState.clear();
-    this.game.getPlayer1().setActions([]);
-    this.game.getPlayer2().setActions([]);
+    if (this.players[0] === 'human1' || this.players[0] === 'human2') this.game.getPlayer1().setActions([]);
+    if (this.players[1] === 'human1' || this.players[1] === 'human2') this.game.getPlayer2().setActions([]);
   }
 
   public getKeyState(key: string): boolean {

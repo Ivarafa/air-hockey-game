@@ -34,7 +34,7 @@ export function getActions(gameState) {
 
 Never hardcode copies of game constants or geometry — read them from `config`. (`gameState` still carries `fieldBounds`/`goals`/`players[].bounds` for backward compatibility only.)
 
-Setup runs when config and assignment become available (game start or mid-game connection), after switching bots, and again for a new game or player reassignment. Reassignment without config waits for the next game start. Setup must replace cached values and reset per-game state on every call. The runner blocks decisions before setup succeeds and clears readiness on disconnect or missing config.
+Setup runs when config and assignment become available at game start, after switching bots, and again for a new game or player reassignment. Connected bots wait unassigned until selected for a match. Reassignment without config waits for the next game start. Setup must replace cached values and reset per-game state on every call. The runner blocks decisions before setup succeeds and clears readiness on disconnect or missing config.
 
 In `getActions`, resolve the player defensively: `const me = gameState.players.find(p => p.id === playerId); if (!me) return [];`
 

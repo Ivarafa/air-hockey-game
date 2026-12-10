@@ -1,123 +1,101 @@
-import type { BotConfig, GameAction, GameMode, LobbyStatus, SerializableGameState } from '../types';
+import type { BotConfig, GameAction, SerializableGameState } from '../types';
 
 const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
-export type WsConnectionStatus = 'disconnected' | 'connecting' | 'connected';
+export interface BotConnection {
+  connectionId: string;
+  name: string;
+}
 
 export interface WebSocketCallbacks {
-  onAiConnected: (playerId: 1 | 2) => void;
-  onAiDisconnected: (playerId: 1 | 2) => void;
+  onConnectionsChanged: (connections: BotConnection[]) => void;
+  onStatusChanged: (connected: boolean) => void;
+  onAiDisconnected: (playerId: 1 | 2 | null) => void;
   onAiActions: (playerId: 1 | 2, actions: GameAction[]) => void;
+  onMatchStarted: () => void;
+  onMatchError: (message: string) => void;
 }
 
 export class WebSocketManager {
   private ws: WebSocket | null = null;
-  private status: WsConnectionStatus = 'disconnected';
-  private readonly mode: GameMode;
   private readonly callbacks: WebSocketCallbacks;
-  private lobbyStatus: LobbyStatus = { player1Connected: false, player2Connected: false };
+  private readonly bots = new Map<string, BotConnection>();
 
-  constructor(mode: GameMode, callbacks: WebSocketCallbacks) {
-    this.mode = mode;
+  constructor(callbacks: WebSocketCallbacks) {
     this.callbacks = callbacks;
   }
 
   public connect(): void {
-    if (this.status !== 'disconnected') return;
-    this.status = 'connecting';
-
+    if (this.ws) return;
     try {
-      this.ws = new WebSocket(WS_URL);
-    } catch {
-      this.status = 'disconnected';
-      return;
+      const ws = new WebSocket(WS_URL);
+      this.ws = ws;
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'gameClient' }));
+        this.callbacks.onStatusChanged(true);
+      };
+      ws.onmessage = (event: MessageEvent<string>) => {
+        try {
+          this.handleMessage(JSON.parse(event.data) as Record<string, unknown>);
+        } catch (error) {
+          console.error('Invalid server message:', error);
+        }
+      };
+      ws.onclose = () => {
+        if (this.ws !== ws) return;
+        this.ws = null;
+        this.bots.clear();
+        this.callbacks.onConnectionsChanged([]);
+        this.callbacks.onStatusChanged(false);
+      };
+      ws.onerror = () => console.error('Game server connection failed');
+    } catch (error) {
+      console.error('Could not connect to game server:', error);
+      this.callbacks.onStatusChanged(false);
     }
-
-    this.ws.onopen = () => {
-      this.status = 'connected';
-      this.send({ type: 'gameClient', mode: this.mode });
-    };
-
-    this.ws.onmessage = (event: MessageEvent<string>) => {
-      try {
-        const msg = JSON.parse(event.data) as Record<string, unknown>;
-        this.handleMessage(msg);
-      } catch {
-        // Ignore malformed messages
-      }
-    };
-
-    this.ws.onclose = () => {
-      this.status = 'disconnected';
-      this.ws = null;
-    };
-
-    this.ws.onerror = () => {
-      // Will trigger onclose — no action needed here
-    };
   }
 
   public disconnect(): void {
     this.ws?.close();
     this.ws = null;
-    this.status = 'disconnected';
-    this.lobbyStatus = { player1Connected: false, player2Connected: false };
+    this.bots.clear();
   }
 
-  // Called every frame while game is ongoing — sends state to relay server
+  public isConnected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
   public sendGameState(state: SerializableGameState): void {
     this.send({ type: 'gameState', ...state });
   }
 
-  // Called when game master confirms start — notifies AIs via relay server
-  public sendStartGame(state: SerializableGameState, config: BotConfig): void {
-    this.send({ type: 'startGame', gameState: state, config });
+  public sendStartGame(players: [string, string], state: SerializableGameState, config: BotConfig): void {
+    this.send({ type: 'startGame', players, gameState: state, config });
   }
 
-  public getStatus(): WsConnectionStatus {
-    return this.status;
-  }
-
-  public getMode(): GameMode {
-    return this.mode;
-  }
-
-  public getLobbyStatus(): LobbyStatus {
-    return { ...this.lobbyStatus };
-  }
-
-  // Returns true when all required AI players have connected
-  public isReadyToStart(): boolean {
-    if (this.mode === 'api-vs-api') {
-      return this.lobbyStatus.player1Connected && this.lobbyStatus.player2Connected;
-    }
-    if (this.mode === 'player-vs-api') {
-      return this.lobbyStatus.player2Connected; // Player 2 is always the API slot
-    }
-    return false;
+  public sendEndGame(): void {
+    this.send({ type: 'endGame' });
   }
 
   private handleMessage(msg: Record<string, unknown>): void {
-    if (msg.type === 'aiConnected') {
-      const playerId = msg.playerId as 1 | 2;
-      if (playerId === 1) this.lobbyStatus.player1Connected = true;
-      if (playerId === 2) this.lobbyStatus.player2Connected = true;
-      this.callbacks.onAiConnected(playerId);
-    } else if (msg.type === 'aiDisconnected') {
-      const playerId = msg.playerId as 1 | 2;
-      if (playerId === 1) this.lobbyStatus.player1Connected = false;
-      if (playerId === 2) this.lobbyStatus.player2Connected = false;
-      this.callbacks.onAiDisconnected(playerId);
-    } else if (msg.type === 'aiActions') {
-      const playerId = msg.playerId as 1 | 2;
-      const actions = (msg.actions as GameAction[]) ?? [];
-      this.callbacks.onAiActions(playerId, actions);
+    if (msg.type === 'aiConnected' && typeof msg.connectionId === 'string' && typeof msg.name === 'string') {
+      this.bots.set(msg.connectionId, { connectionId: msg.connectionId, name: msg.name });
+      this.callbacks.onConnectionsChanged([...this.bots.values()]);
+    } else if (msg.type === 'aiDisconnected' && typeof msg.connectionId === 'string') {
+      this.bots.delete(msg.connectionId);
+      this.callbacks.onConnectionsChanged([...this.bots.values()]);
+      this.callbacks.onAiDisconnected(msg.playerId === 1 || msg.playerId === 2 ? msg.playerId : null);
+    } else if (msg.type === 'aiActions' && (msg.playerId === 1 || msg.playerId === 2) && Array.isArray(msg.actions)) {
+      this.callbacks.onAiActions(msg.playerId, msg.actions as GameAction[]);
+    } else if (msg.type === 'matchStarted') {
+      this.callbacks.onMatchStarted();
+    } else if (msg.type === 'matchError' && typeof msg.message === 'string') {
+      this.callbacks.onMatchError(msg.message);
     }
   }
 
   private send(msg: Record<string, unknown>): void {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg));
-    }
+    if (this.ws?.readyState !== WebSocket.OPEN) throw new Error('Game server is not connected');
+    this.ws.send(JSON.stringify(msg));
   }
 }

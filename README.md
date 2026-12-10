@@ -15,6 +15,8 @@ at `http://localhost:5173` and proxies WebSockets to the Node server. Restart
 the Node server after server changes.
 
 The current WebSocket server supports one game, not multiple isolated lobbies.
+Select Human 1 (WASD), Human 2 (arrow keys), or a connected bot for each side
+before starting. Each selection must be different.
 
 See [participant bot clients](clients/README.md) for standalone JavaScript and
 Python clients, setup instructions, and the bot API.

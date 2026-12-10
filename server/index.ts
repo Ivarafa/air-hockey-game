@@ -1,7 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import type { ServerGameMode } from './types.ts';
 import { ConnectionManager } from './ConnectionManager.ts';
 import { MessageRouter } from './MessageRouter.ts';
 import { createStaticHandler } from './staticFiles.ts';
@@ -40,51 +39,37 @@ wss.on('connection', (ws: WebSocket) => {
 
     if (role === null) {
       if (msg.type === 'gameClient') {
-        role = 'game';
-        const rawMode = msg.mode;
-        const mode: ServerGameMode =
-          rawMode === 'player-vs-api' || rawMode === 'api-vs-api' ? rawMode : 'player-vs-player';
-
-        const reassigned = connections.registerGameClient(ws, mode);
-        router.clearGameConfig();
-        console.log(`[server] Game client connected (mode: ${mode})`);
-
-        // Notify reassigned AIs of their new player ID
-        for (const ai of reassigned) {
-          console.log(`[server] Reassigned AI to Player ${ai.playerId}`);
-          router.notifyAi(ai, {
-            type: 'reassigned',
-            playerId: ai.playerId,
-            connectionId: ai.connectionId,
-            message: `Reassigned to Player ${ai.playerId}`,
-          });
-        }
-
-        // Sync current AI lobby state to the game client
-        for (const ai of connections.getConnectedAis()) {
-          router.notifyGame({ type: 'aiConnected', playerId: ai.playerId, connectionId: ai.connectionId });
-        }
-      } else {
-        const ai = connections.registerAi(ws);
-        if (!ai) {
-          ws.close(1008, 'Server full: both player slots are occupied');
-          clearInterval(rateLimitTimer);
+        if (!connections.registerGameClient(ws)) {
+          ws.close(1008, 'A game client is already connected');
           return;
         }
-
+        role = 'game';
+        console.log('[server] Game client connected');
+        for (const ai of connections.getConnectedAis()) {
+          router.notifyGame({ type: 'aiConnected', connectionId: ai.connectionId, name: ai.name });
+        }
+      } else if (msg.type === 'aiConnect') {
+        const name = typeof msg.name === 'string' ? msg.name.trim() : '';
+        if (name.length > 40 || /[\u0000-\u001f\u007f]/.test(name)) {
+          ws.close(1008, 'Bot name must be at most 40 characters and contain no control characters');
+          return;
+        }
+        const ai = connections.registerAi(ws, name || 'Bot');
         role = 'ai';
         myConnectionId = ai.connectionId;
-        console.log(`[server] AI connected as Player ${ai.playerId} (${ai.connectionId})`);
+        console.log(`[server] AI connected: ${ai.name} (${ai.connectionId})`);
 
         router.notifyAi(ai, {
           type: 'connected',
           connectionId: ai.connectionId,
-          playerId: ai.playerId,
-          message: `Connected as Player ${ai.playerId}. Waiting for game to start...`,
-          config: router.getGameConfig(),
+          playerId: null,
+          message: 'Connected. Waiting to be selected...',
+          config: null,
         });
 
-        router.notifyGame({ type: 'aiConnected', playerId: ai.playerId, connectionId: ai.connectionId });
+        router.notifyGame({ type: 'aiConnected', connectionId: ai.connectionId, name: ai.name });
+      } else {
+        ws.close(1008, 'Expected gameClient or aiConnect');
       }
       return;
     }
@@ -100,14 +85,15 @@ wss.on('connection', (ws: WebSocket) => {
     clearInterval(rateLimitTimer);
 
     if (role === 'game') {
-      connections.removeGameClient();
-      router.clearGameConfig();
-      console.log('[server] Game client disconnected');
+      if (connections.removeGameClient(ws)) {
+        router.clearMatch();
+        console.log('[server] Game client disconnected');
+      }
     } else if (role === 'ai' && myConnectionId !== null) {
       const ai = connections.removeAi(myConnectionId);
       if (ai) {
-        console.log(`[server] AI Player ${ai.playerId} disconnected`);
-        router.notifyGame({ type: 'aiDisconnected', playerId: ai.playerId });
+        console.log(`[server] AI disconnected: ${ai.name} (${ai.connectionId})`);
+        router.notifyGame({ type: 'aiDisconnected', connectionId: ai.connectionId, playerId: ai.playerId });
       }
     }
   });
