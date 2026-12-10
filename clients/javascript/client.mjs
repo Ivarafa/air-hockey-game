@@ -1,0 +1,96 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as bot from './bot.mjs';
+
+const VALID_ACTIONS = new Set(['left', 'right', 'up', 'down']);
+
+export function createMessageHandler(bot, send, log = console.log) {
+  let connectionId = null;
+  let playerId = null;
+  let ready = false;
+
+  function sendActions(actions) {
+    send({ type: 'actions', connectionId, actions });
+  }
+
+  function setup(config) {
+    ready = false;
+    if (!config || typeof config !== 'object' || Array.isArray(config)) {
+      throw new Error('Game started without a valid config');
+    }
+    if (playerId !== 1 && playerId !== 2) throw new Error('Missing player assignment');
+    bot.setup(config, playerId);
+    ready = true;
+    log(`Bot ready as Player ${playerId}. Config: ${JSON.stringify(config)}`);
+  }
+
+  return (message) => {
+    switch (message.type) {
+      case 'connected':
+      case 'reassigned':
+        ready = false;
+        if (typeof message.connectionId !== 'string' || !message.connectionId ||
+            (message.playerId !== 1 && message.playerId !== 2)) {
+          throw new Error('Invalid player assignment');
+        }
+        connectionId = message.connectionId;
+        playerId = message.playerId;
+        log(`Connected as Player ${playerId}`);
+        sendActions([]);
+        if (message.config != null) setup(message.config);
+        break;
+      case 'gameStart':
+        ready = false;
+        if (!connectionId) throw new Error('Game started before player assignment');
+        sendActions([]);
+        setup(message.config);
+        break;
+      case 'gameState': {
+        if (!ready) break;
+        const actions = bot.getActions(message);
+        if (!Array.isArray(actions) || actions.some(action => !VALID_ACTIONS.has(action))) {
+          throw new Error('getActions must return an array of valid actions');
+        }
+        sendActions(actions);
+        break;
+      }
+    }
+  };
+}
+
+function run(url) {
+  const ws = new WebSocket(url);
+  const handleMessage = createMessageHandler(bot, message => ws.send(JSON.stringify(message)));
+  let failed = false;
+  ws.addEventListener('open', () => {
+    console.log(`Connected to ${url}; registering bot`);
+    ws.send(JSON.stringify({ type: 'aiConnect' }));
+  });
+  ws.addEventListener('message', event => {
+    try {
+      handleMessage(JSON.parse(event.data));
+    } catch (error) {
+      console.error('Bot client error:', error);
+      failed = true;
+      process.exitCode = 1;
+      ws.close();
+    }
+  });
+  ws.addEventListener('error', () => {
+    console.error(`WebSocket connection error: ${url}`);
+    failed = true;
+    process.exitCode = 1;
+  });
+  ws.addEventListener('close', event => {
+    if (event.code !== 1000 && !failed) {
+      console.error(`Connection closed (${event.code}): ${event.reason}`);
+      process.exitCode = 1;
+    } else {
+      console.log('Connection closed');
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  run(process.argv[2] ?? 'ws://localhost:8080/ws');
+}

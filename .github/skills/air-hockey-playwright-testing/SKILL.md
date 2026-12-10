@@ -29,7 +29,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:5173' },
 });
 ```
-For scenarios needing the WebSocket server too (Player-vs-API, API-vs-API lobby), either add a second `webServer` entry running `npm run server`, or start it in a `globalSetup` script — check the actual port/URL in [server/index.ts](../../../server/index.ts) (currently 8080) before wiring this up.
+For scenarios needing WebSockets too (Player-vs-API, API-vs-API lobby), use `npm start` as the single `webServer` command and `http://localhost:8080` as its URL and base URL.
 
 ## File convention
 Place specs under `e2e/*.spec.ts`.

@@ -169,7 +169,7 @@ export class MenuRenderer {
     // Server address hint
     this.ctx.font = '16px "Courier New", monospace';
     this.ctx.fillStyle = '#666666';
-    this.ctx.fillText('AI must connect to ws://localhost:8080', this.canvas.width / 2, 350);
+    this.ctx.fillText(`AI endpoint: ${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`, this.canvas.width / 2, 350);
 
     // Start Game button
     if (canStart) {

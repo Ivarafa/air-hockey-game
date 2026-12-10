@@ -1,14 +1,22 @@
 import { WebSocketServer, WebSocket } from 'ws';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import type { ServerGameMode } from './types.ts';
 import { ConnectionManager } from './ConnectionManager.ts';
 import { MessageRouter } from './MessageRouter.ts';
+import { createStaticHandler } from './staticFiles.ts';
 
-const PORT = 8080;
+const PORT = Number(process.env.PORT ?? 8080);
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error('PORT must be an integer between 1 and 65535');
+}
 
 const connections = new ConnectionManager();
 const router = new MessageRouter(connections);
 
-const wss = new WebSocketServer({ port: PORT });
+const frontendDirectory = fileURLToPath(new URL('../dist/', import.meta.url));
+const httpServer = createServer(await createStaticHandler(frontendDirectory));
+const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
 
 wss.on('connection', (ws: WebSocket) => {
   let role: 'game' | 'ai' | null = null;
@@ -21,12 +29,14 @@ wss.on('connection', (ws: WebSocket) => {
   ws.on('message', (raw: Buffer) => {
     if (messageCount++ > 60) return;
 
-    let msg: Record<string, unknown>;
+    let parsed: unknown;
     try {
-      msg = JSON.parse(raw.toString()) as Record<string, unknown>;
+      parsed = JSON.parse(raw.toString());
     } catch {
       return;
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return;
+    const msg = parsed as Record<string, unknown>;
 
     if (role === null) {
       if (msg.type === 'gameClient') {
@@ -116,4 +126,6 @@ const heartbeatInterval = setInterval(() => {
 
 wss.on('close', () => clearInterval(heartbeatInterval));
 
-console.log(`[server] WebSocket server running on ws://localhost:${PORT}`);
+httpServer.listen(PORT, () => {
+  console.log(`[server] Game available at http://localhost:${PORT}`);
+});

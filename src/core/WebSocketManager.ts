@@ -1,6 +1,6 @@
 import type { BotConfig, GameAction, GameMode, LobbyStatus, SerializableGameState } from '../types';
 
-const WS_URL = 'ws://localhost:8080';
+const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
 export type WsConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 

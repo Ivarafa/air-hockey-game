@@ -79,7 +79,7 @@ To expose a new constant: add it to `BotConfig`/`BOT_CONFIG` in [src/types.ts](.
 1. Copy [template.js](../../../public/ai/template.js) to `public/ai/<your-bot-name>.js`.
 2. Implement `setup(config, playerId)` to cache configuration and reset state, and `getActions(gameState)` for frame decisions. Module-level setup values persist across frames; reset strategy state in setup for each game. Each browser page runs one selected bot.
 3. Run `npm run ai:manifest` to regenerate `public/ai/manifest.json` — bots not listed there won't appear in the lobby UI. ([scripts/generate-ai-manifest.mjs](../../../scripts/generate-ai-manifest.mjs) discovers `.js` files exporting `getActions` and requires them to export `setup` too.)
-4. Test it: run `npm start` (dev server + WS server), open `public/test-ai.html`, connect, and select the bot from the AI grid — or drive actions manually with `node scripts/test-ai.mjs`.
+4. Test it: run `npm start` (combined game and WebSocket server), open `http://localhost:8080/test-ai.html`, connect, and select the bot from the AI grid — or drive actions manually with `node scripts/test-ai.mjs`.
 
 ## Common pitfalls
 - Forgetting step 3 (manifest regeneration) — the bot exists but never shows up in the UI.

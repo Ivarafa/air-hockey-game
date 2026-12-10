@@ -9,15 +9,16 @@ description: 'Use whenever building, testing, or running the air hockey app — 
 | Script | What it does |
 |---|---|
 | `npm run dev` | Vite dev server for the client only (default `http://localhost:5173`) |
-| `npm run server` | WebSocket server only (`ws://localhost:8080`), via `node --experimental-strip-types` — no build step |
-| `npm start` | Regenerates `public/ai/manifest.json`, then runs `dev` + `server` concurrently — use this whenever a mode needing the WebSocket server (Player-vs-API, API-vs-API, or anything AI-related) must actually work, not just `npm run dev` alone |
+| `npm run server` | Serves the existing frontend build and WebSockets at `http://localhost:8080` via `node --experimental-strip-types`; run `npm run build` first |
+| `npm start` | Builds the frontend and starts the combined HTTP and WebSocket server |
+| `npm run dev:full` | Builds once, then runs Vite and the server concurrently; Vite proxies WebSockets for frontend hot reload |
 | `npm run build` | `tsc` (type-check, no emit) then `vite build` — a `tsc` error is a build failure, not a warning |
 | `npm run preview` | Serves the production build locally |
 | `npm run ai:manifest` | Regenerates `public/ai/manifest.json` from files in `public/ai/` — required after adding/renaming/removing an AI bot script |
 
 ## Startup order
 1. If the task only touches client-only UI/rendering/menu logic with no AI/API mode involved, `npm run dev` alone is enough to smoke-test.
-2. If the task touches anything AI/API/WebSocket-related (bots, lobby, `WebSocketManager.ts`, `server/**`), use `npm start` so both the dev server and WS server are up together.
+2. If the task touches anything AI/API/WebSocket-related (bots, lobby, `WebSocketManager.ts`, `server/**`), use `npm start` for the combined server or `npm run dev:full` for frontend hot reload.
 3. The WS server has no hot reload (`--experimental-strip-types` runs the file directly) — restart it after any `server/**` change before re-testing.
 
 ## Testing
