@@ -5,6 +5,7 @@ import { BOT_CONFIG, GAME_CONFIG } from '../src/types.ts';
 import type { GameAction, AiClient } from './types.ts';
 import { VALID_ACTIONS } from './types.ts';
 import type { ConnectionManager } from './ConnectionManager.ts';
+import type { TournamentStore } from './TournamentStore.ts';
 
 export class MessageRouter {
   private readonly connections: ConnectionManager;
@@ -13,9 +14,32 @@ export class MessageRouter {
   private timer: ReturnType<typeof setInterval> | null = null;
   private startTime = 0;
   private pausedForDisconnect = false;
+  private tournamentId: string | null = null;
+  private tournamentPlayers: [string, string] | null = null;
+  private resultPending = false;
+  private readonly tournaments: TournamentStore | undefined;
 
-  constructor(connections: ConnectionManager) {
+  constructor(connections: ConnectionManager, tournaments?: TournamentStore) {
     this.connections = connections;
+    this.tournaments = tournaments;
+  }
+
+  public setTournament(id: string): boolean {
+    if (this.game || !this.tournaments?.has(id)) return false;
+    this.tournamentId = id;
+    return true;
+  }
+
+  public getTournamentId(): string | null {
+    return this.tournamentId;
+  }
+
+  public hasMatch(): boolean {
+    return this.game !== null;
+  }
+
+  public hasPendingResult(): boolean {
+    return this.resultPending;
   }
 
   public clearMatch(): void {
@@ -24,6 +48,8 @@ export class MessageRouter {
     this.game = null;
     this.players = null;
     this.pausedForDisconnect = false;
+    this.tournamentPlayers = null;
+    this.resultPending = false;
     for (const ai of this.connections.getConnectedAis()) {
       if (ai.playerId !== null) this.notifyAi(ai, { type: 'unassigned' });
     }
@@ -44,6 +70,7 @@ export class MessageRouter {
       players: this.players,
       gameState: this.game.getSerializableState(),
     });
+    if (this.resultPending) this.notifyGame({ type: 'tournamentSaveFailed', message: 'Could not save result. Retry before ending the match.' });
     this.broadcastState();
   }
 
@@ -64,6 +91,10 @@ export class MessageRouter {
 
   public handleGameMessage(msg: Record<string, unknown>): void {
     if (msg.type === 'endGame') {
+      if (this.resultPending) {
+        this.notifyGame({ type: 'tournamentSaveFailed', message: 'Save the result before ending the match.' });
+        return;
+      }
       this.clearMatch();
     } else if (msg.type === 'startGame') {
       this.startGame(msg.players);
@@ -83,6 +114,8 @@ export class MessageRouter {
       this.pausedForDisconnect = false;
       this.game.togglePause();
       this.broadcastState();
+    } else if (msg.type === 'retryTournamentSave' && this.resultPending) {
+      this.saveTournamentResult();
     }
   }
 
@@ -108,12 +141,27 @@ export class MessageRouter {
       return;
     }
     if (!Array.isArray(rawPlayers) || rawPlayers.length !== 2 ||
-        typeof rawPlayers[0] !== 'string' || typeof rawPlayers[1] !== 'string' ||
-        !this.connections.assignPlayers([rawPlayers[0], rawPlayers[1]])) {
+        typeof rawPlayers[0] !== 'string' || typeof rawPlayers[1] !== 'string') {
       this.notifyGame({ type: 'matchError', message: 'Invalid or disconnected player selection' });
       return;
     }
 
+    if (this.tournamentId) {
+      const selected = rawPlayers.map(id => this.connections.getAiByConnectionId(id));
+      const names = selected.map(ai => ai?.name.toLowerCase());
+      const all = this.connections.getConnectedAis();
+      if (!selected[0] || !selected[1] || names[0] === names[1] ||
+          selected.some(ai => all.filter(other => other.name.toLowerCase() === ai?.name.toLowerCase()).length !== 1)) {
+        this.notifyGame({ type: 'matchError', message: 'Select two connected bots with unique names for tournament matches.' });
+        return;
+      }
+      this.tournamentPlayers = [selected[0].name, selected[1].name];
+    }
+    if (!this.connections.assignPlayers([rawPlayers[0], rawPlayers[1]])) {
+      this.tournamentPlayers = null;
+      this.notifyGame({ type: 'matchError', message: 'Invalid or disconnected player selection' });
+      return;
+    }
     this.players = [rawPlayers[0], rawPlayers[1]];
     this.game = new Game();
     this.startTime = performance.now();
@@ -135,15 +183,33 @@ export class MessageRouter {
     if (!this.game) return;
     try {
       this.game.update(performance.now() - this.startTime);
-      if (this.game.getGameState() !== 'paused') this.broadcastState();
       if (this.game.getGameState() === 'done' && this.timer) {
         clearInterval(this.timer);
         this.timer = null;
+        if (this.tournamentId && this.tournamentPlayers) {
+          this.resultPending = true;
+          this.saveTournamentResult();
+        }
       }
+      if (this.game.getGameState() !== 'paused') this.broadcastState();
     } catch (error) {
       console.error('[server] Simulation failed:', error);
       this.notifyGame({ type: 'matchError', message: 'Simulation failed; match stopped' });
       this.clearMatch();
+    }
+  }
+
+  private saveTournamentResult(): void {
+    if (!this.game || !this.tournamentId || !this.tournamentPlayers || !this.tournaments) return;
+    const score = this.game.getScore();
+    try {
+      this.tournaments.record(this.tournamentId, this.tournamentPlayers, [score.player1, score.player2]);
+      this.resultPending = false;
+      this.notifyGame({ type: 'tournamentData', tournaments: this.tournaments.list(), selectedId: this.tournamentId });
+      this.notifyGame({ type: 'tournamentSaved' });
+    } catch (error) {
+      console.error('[server] Could not save tournament result:', error);
+      this.notifyGame({ type: 'tournamentSaveFailed', message: 'Could not save result. Retry before ending the match.' });
     }
   }
 

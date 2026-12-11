@@ -328,6 +328,7 @@
 - [ ] Connection tracking: Server maintains map of connectionId → playerId
 - [x] Allow more than two bot connections; route game data and actions only to selected bots
 - [x] Isolated lobbies: create or join with a code; each lobby has one game client, its own bots and one match. Empty lobbies expire after five minutes.
+- [x] Tournament organizer: password-protected tournament lobby, manual bot matchups, named persistent tournaments, completed results, and one point per win. Bot names identify entrants and are not authenticated.
 - [ ] Action authentication: All action messages validated against stored connectionId
 - [ ] Silent failure policy: Invalid/unknown messages discarded without error response
 - [ ] Connection state tracking: "waiting", "connected", "ready", "disconnected"

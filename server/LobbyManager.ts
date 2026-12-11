@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { ConnectionManager } from './ConnectionManager.ts';
 import { MessageRouter } from './MessageRouter.ts';
+import type { TournamentStore } from './TournamentStore.ts';
 
 const EMPTY_LOBBY_GRACE_MS = 5 * 60 * 1000;
 
@@ -9,10 +10,16 @@ export interface Lobby {
   connections: ConnectionManager;
   router: MessageRouter;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
+  organizerToken: string | null;
 }
 
 export class LobbyManager {
   private readonly lobbies = new Map<string, Lobby>();
+  private readonly tournaments: TournamentStore | undefined;
+
+  constructor(tournaments?: TournamentStore) {
+    this.tournaments = tournaments;
+  }
 
   public create(): Lobby {
     let code: string;
@@ -20,7 +27,9 @@ export class LobbyManager {
       code = randomBytes(6).toString('hex').toUpperCase();
     } while (this.lobbies.has(code));
     const connections = new ConnectionManager();
-    const lobby: Lobby = { code, connections, router: new MessageRouter(connections), cleanupTimer: null };
+    const lobby: Lobby = {
+      code, connections, router: new MessageRouter(connections, this.tournaments), cleanupTimer: null, organizerToken: null,
+    };
     this.lobbies.set(code, lobby);
     return lobby;
   }
@@ -36,8 +45,11 @@ export class LobbyManager {
   }
 
   public releaseIfEmpty(lobby: Lobby): void {
-    if (lobby.connections.getGameClient() || lobby.connections.getConnectedAis().length || lobby.cleanupTimer) return;
+    if (lobby.connections.getGameClient() || lobby.connections.getConnectedAis().length ||
+        lobby.cleanupTimer || lobby.router.hasPendingResult()) return;
     lobby.cleanupTimer = setTimeout(() => {
+      lobby.cleanupTimer = null;
+      if (lobby.router.hasPendingResult()) return;
       lobby.router.clearMatch();
       this.lobbies.delete(lobby.code);
     }, EMPTY_LOBBY_GRACE_MS);

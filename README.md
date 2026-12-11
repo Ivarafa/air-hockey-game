@@ -33,3 +33,31 @@ or control the lobby when its game page is disconnected.
 
 See [participant bot clients](clients/README.md) for standalone JavaScript and
 Python clients, setup instructions, and the bot API.
+
+## Tournament organizer
+
+Set the `ORGANIZER_PASSWORD` environment variable to a strong, unique password
+before starting the server. If it is unset, organizer login is disabled.
+Use HTTPS/WSS for remote access: the password and organizer session token are
+not protected on an unencrypted connection. Do not commit the password.
+
+Create a lobby, open **Tournament organizer**, and sign in. Create a named
+tournament or select an existing one, then close the panel. Have both bots join
+that lobby with distinct names and select them for each match. Tournament
+matches are bot-only. Finished matches are recorded automatically; each win
+earns one point. Open the organizer panel to see results and standings. Press
+Escape after a finished match to return to setup. Aborted matches are not
+recorded; a disconnected bot's actions are cleared and the match continues.
+
+The organizer controls and the tournament lobby's game page are protected by
+the password; bots join with the lobby code.
+An organizer can reconnect to the lobby using its code and password. The
+browser stores a session token for automatic reconnect and page reload. Bot
+names are self-reported, not authenticated identities: only run a tournament
+with trusted participants and verify who owns each bot.
+
+Tournament history is stored in `data/tournaments.json` (or the file named by
+`TOURNAMENT_DATA_PATH`). Back it up and keep it across deployments. A failed
+result save is shown in the game and must be retried before ending the match.
+There is no result editing or automatic schedule yet. The file is designed for
+a single server process.

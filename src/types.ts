@@ -95,6 +95,19 @@ export type GameState = 'ongoing' | 'paused' | 'done';
 // Application states (menu vs game)
 export type AppState = 'menu' | 'game';
 
+export interface TournamentResult {
+  id: string;
+  players: [string, string];
+  score: [number, number];
+  finishedAt: string;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  results: TournamentResult[];
+}
+
 // Menu types
 export type MenuState = 'main' | 'instructions' | 'pause';
 

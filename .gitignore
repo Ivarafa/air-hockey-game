@@ -13,6 +13,8 @@ dist-ssr
 *.local
 __pycache__/
 .venv/
+/data/tournaments.json
+/data/tournaments.json.*.tmp
 
 # Editor directories and files
 .vscode/*

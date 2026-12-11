@@ -64,6 +64,10 @@ must remain connected to keep playing.
 An empty lobby expires after five minutes. Lobby codes grant access, not
 authentication; share them only with people you trust.
 
+For tournament matches, the organizer supplies a tournament lobby code. Each
+selected bot must have a distinct name (case-insensitive); use the same name
+when reconnecting so its results stay together.
+
 ## Bot interface
 
 - JavaScript: `setup(config, playerId)` and `getActions(gameState)`.

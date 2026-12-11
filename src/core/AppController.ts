@@ -5,8 +5,10 @@ import { MenuManager } from '../menu/MenuManager';
 import { InputManager } from './InputManager';
 import { WebSocketManager } from './WebSocketManager';
 import { MatchSelector } from '../menu/MatchSelector';
+import { TournamentPanel } from '../menu/TournamentPanel';
 
 const LOBBY_STORAGE_KEY = 'air-hockey-lobby';
+const ORGANIZER_TOKEN_KEY = 'air-hockey-organizer-token';
 
 export class AppController {
   private canvas: HTMLCanvasElement;
@@ -14,12 +16,17 @@ export class AppController {
   private gameState: SerializableGameState | null = null;
   private menuManager: MenuManager;
   private matchSelector: MatchSelector;
+  private tournamentPanel: TournamentPanel;
   private gameInputManager: InputManager | null = null;
   private wsManager: WebSocketManager | null = null;
   private currentState: AppState = 'menu';
   private connectionWarning = document.querySelector<HTMLElement>('#connection-warning')!;
   private lobbySelector = document.querySelector<HTMLElement>('#lobby-selector')!;
   private lobbyStatus = document.querySelector<HTMLElement>('#lobby-status')!;
+  private saveWarning = document.querySelector<HTMLElement>('#save-warning')!;
+  private tournamentStatus = document.querySelector<HTMLElement>('#match-tournament-status')!;
+  private matchComplete = document.querySelector<HTMLElement>('#match-complete')!;
+  private resultSaveFailed = false;
   
   // Event listener references kept for removal on dispose
   private keydownHandler: (event: KeyboardEvent) => void;
@@ -37,6 +44,14 @@ export class AppController {
         this.menuManager.showInstructions();
       },
     );
+    this.tournamentPanel = new TournamentPanel(
+      password => this.sendOrganizerAction(() => this.wsManager?.organizerLogin(password)),
+      name => this.sendOrganizerAction(() => this.wsManager?.createTournament(name)),
+      id => this.sendOrganizerAction(() => this.wsManager?.selectTournament(id)),
+    );
+    document.querySelector<HTMLButtonElement>('#retry-save')!.addEventListener('click', () => {
+      if (this.wsManager?.isConnected()) this.wsManager.retryTournamentSave();
+    });
     document.querySelector<HTMLButtonElement>('#create-lobby')!.addEventListener('click', () => this.connectServer(null));
     document.querySelector<HTMLButtonElement>('#join-lobby')!.addEventListener('click', () => {
       const code = document.querySelector<HTMLInputElement>('#lobby-code-input')!.value.trim();
@@ -44,7 +59,9 @@ export class AppController {
         this.lobbyStatus.textContent = 'Enter a lobby code.';
         return;
       }
-      this.connectServer(code);
+      const password = document.querySelector<HTMLInputElement>('#join-organizer-password')!;
+      this.connectServer(code, password.value);
+      password.value = '';
     });
     document.querySelector<HTMLButtonElement>('#leave-lobby')!.addEventListener('click', () => this.leaveLobby());
     
@@ -179,12 +196,17 @@ export class AppController {
     }
   }
 
-  private connectServer(lobbyCode: string | null): void {
+  private connectServer(lobbyCode: string | null, password = ''): void {
     if (this.wsManager) return;
     this.lobbyStatus.textContent = 'Connecting...';
-    this.wsManager = new WebSocketManager(lobbyCode, {
-      onLobbyJoined: code => {
+    const token = lobbyCode === sessionStorage.getItem(LOBBY_STORAGE_KEY)
+      ? sessionStorage.getItem(ORGANIZER_TOKEN_KEY) : null;
+    this.wsManager = new WebSocketManager(lobbyCode, token, password, {
+      onLobbyJoined: (code, organizerToken) => {
         sessionStorage.setItem(LOBBY_STORAGE_KEY, code);
+        if (organizerToken) sessionStorage.setItem(ORGANIZER_TOKEN_KEY, organizerToken);
+        else sessionStorage.removeItem(ORGANIZER_TOKEN_KEY);
+        this.tournamentPanel.setAuthenticated(!!organizerToken);
         document.querySelector<HTMLElement>('#current-lobby-code')!.textContent = code;
         this.lobbySelector.hidden = true;
         if (this.currentState === 'menu' && this.menuManager.getCurrentMenu() === 'main') this.matchSelector.setVisible(true);
@@ -192,6 +214,26 @@ export class AppController {
       onLobbyError: message => {
         this.leaveLobby();
         this.lobbyStatus.textContent = message;
+      },
+      onOrganizerReady: organizerToken => {
+        sessionStorage.setItem(ORGANIZER_TOKEN_KEY, organizerToken);
+        this.tournamentPanel.setAuthenticated(true);
+      },
+      onTournamentData: (tournaments, selectedId) => {
+        this.tournamentPanel.update(tournaments, selectedId);
+        const selected = tournaments.find(tournament => tournament.id === selectedId);
+        this.tournamentStatus.textContent = selected ? `Tournament: ${selected.name}` : 'No tournament selected; matches are not recorded.';
+        this.tournamentStatus.hidden = false;
+      },
+      onTournamentError: message => this.tournamentPanel.showError(message),
+      onTournamentSaveFailed: message => {
+        this.resultSaveFailed = true;
+        this.saveWarning.hidden = false;
+        document.querySelector<HTMLElement>('#save-warning-text')!.textContent = message;
+      },
+      onTournamentSaved: () => {
+        this.resultSaveFailed = false;
+        this.saveWarning.hidden = true;
       },
       onConnectionsChanged: bots => this.matchSelector.updateConnections(bots),
       onStatusChanged: connected => {
@@ -221,10 +263,23 @@ export class AppController {
     this.wsManager.connect();
   }
 
+  private sendOrganizerAction(action: () => void): void {
+    if (!this.wsManager?.isConnected()) {
+      this.tournamentPanel.showError('Connect to the server first.');
+      return;
+    }
+    action();
+  }
+
   private leaveLobby(): void {
     this.wsManager?.disconnect();
     this.wsManager = null;
     sessionStorage.removeItem(LOBBY_STORAGE_KEY);
+    sessionStorage.removeItem(ORGANIZER_TOKEN_KEY);
+    this.tournamentPanel.setAuthenticated(false);
+    this.tournamentStatus.hidden = true;
+    this.resultSaveFailed = false;
+    this.saveWarning.hidden = true;
     if (this.currentState === 'game') this.showMainMenu();
     this.matchSelector.setVisible(false);
     this.matchSelector.setConnected(false);
@@ -275,7 +330,7 @@ export class AppController {
   }
 
   private returnToMainMenu(): void {
-    if (!this.wsManager?.isConnected()) return;
+    if (!this.wsManager?.isConnected() || this.resultSaveFailed) return;
     this.wsManager.sendEndGame();
     this.showMainMenu();
   }
@@ -285,6 +340,7 @@ export class AppController {
     this.gameInputManager?.dispose();
     this.gameInputManager = null;
     this.gameState = null;
+    this.matchComplete.hidden = true;
     this.connectionWarning.hidden = true;
     this.menuManager.showMainMenu();
     this.matchSelector.setVisible(true);
@@ -292,6 +348,7 @@ export class AppController {
   private updateGameState(state: SerializableGameState): void {
     const previous = this.gameState?.gameState;
     this.gameState = state;
+    this.matchComplete.hidden = state.gameState !== 'done';
     if (state.gameState === 'paused' && previous !== 'paused') this.menuManager.showPauseMenu();
     this.gameInputManager?.setEnabled(state.gameState === 'ongoing' && !!this.wsManager?.isConnected());
   }

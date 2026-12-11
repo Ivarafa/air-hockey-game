@@ -1,4 +1,4 @@
-import type { GameAction, SerializableGameState } from '../types';
+import type { GameAction, SerializableGameState, Tournament } from '../types';
 
 const WS_URL = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
@@ -8,7 +8,11 @@ export interface BotConnection {
 }
 
 type ServerMessage =
-  | { type: 'lobbyJoined'; lobbyCode: string }
+  | { type: 'lobbyJoined'; lobbyCode: string; organizerToken: string | null }
+  | { type: 'organizerReady'; token: string }
+  | { type: 'tournamentData'; tournaments: Tournament[]; selectedId: string | null }
+  | { type: 'tournamentError' | 'tournamentSaveFailed'; message: string }
+  | { type: 'tournamentSaved' }
   | { type: 'aiConnected'; connectionId: string; name: string }
   | { type: 'aiDisconnected'; connectionId: string }
   | { type: 'matchStarted'; players: [string, string]; gameState: SerializableGameState }
@@ -17,8 +21,13 @@ type ServerMessage =
   | { type: 'matchError'; message: string };
 
 export interface WebSocketCallbacks {
-  onLobbyJoined: (lobbyCode: string) => void;
+  onLobbyJoined: (lobbyCode: string, token: string | null) => void;
   onLobbyError: (message: string) => void;
+  onOrganizerReady: (token: string) => void;
+  onTournamentData: (tournaments: Tournament[], selectedId: string | null) => void;
+  onTournamentError: (message: string) => void;
+  onTournamentSaveFailed: (message: string) => void;
+  onTournamentSaved: () => void;
   onConnectionsChanged: (connections: BotConnection[]) => void;
   onStatusChanged: (connected: boolean) => void;
   onMatchStarted: (players: [string, string], state: SerializableGameState) => void;
@@ -35,9 +44,13 @@ export class WebSocketManager {
   private disposed = false;
   private joined = false;
   private lobbyCode: string | null;
+  private organizerToken: string | null;
+  private organizerPassword: string;
 
-  constructor(lobbyCode: string | null, callbacks: WebSocketCallbacks) {
+  constructor(lobbyCode: string | null, organizerToken: string | null, organizerPassword: string, callbacks: WebSocketCallbacks) {
     this.lobbyCode = lobbyCode;
+    this.organizerToken = organizerToken;
+    this.organizerPassword = organizerPassword;
     this.callbacks = callbacks;
   }
 
@@ -48,7 +61,7 @@ export class WebSocketManager {
       this.ws = ws;
       ws.onopen = () => {
         ws.send(JSON.stringify(this.lobbyCode
-          ? { type: 'gameClient', lobbyCode: this.lobbyCode }
+          ? { type: 'gameClient', lobbyCode: this.lobbyCode, organizerToken: this.organizerToken, organizerPassword: this.organizerPassword }
           : { type: 'gameClient', createLobby: true }));
       };
       ws.onmessage = (event: MessageEvent<string>) => {
@@ -108,12 +121,41 @@ export class WebSocketManager {
     this.send({ type: 'endGame' });
   }
 
+  public organizerLogin(password: string): void {
+    this.send({ type: 'organizerLogin', password });
+  }
+
+  public createTournament(name: string): void {
+    this.send({ type: 'createTournament', name });
+  }
+
+  public selectTournament(tournamentId: string): void {
+    this.send({ type: 'selectTournament', tournamentId });
+  }
+
+  public retryTournamentSave(): void {
+    this.send({ type: 'retryTournamentSave' });
+  }
+
   private handleMessage(msg: ServerMessage): void {
     if (msg.type === 'lobbyJoined') {
       this.lobbyCode = msg.lobbyCode;
+      this.organizerToken = msg.organizerToken;
+      this.organizerPassword = '';
       this.joined = true;
-      this.callbacks.onLobbyJoined(msg.lobbyCode);
+      this.callbacks.onLobbyJoined(msg.lobbyCode, msg.organizerToken);
       this.callbacks.onStatusChanged(true);
+    } else if (msg.type === 'organizerReady') {
+      this.organizerToken = msg.token;
+      this.callbacks.onOrganizerReady(msg.token);
+    } else if (msg.type === 'tournamentData') {
+      this.callbacks.onTournamentData(msg.tournaments, msg.selectedId);
+    } else if (msg.type === 'tournamentError') {
+      this.callbacks.onTournamentError(msg.message);
+    } else if (msg.type === 'tournamentSaveFailed') {
+      this.callbacks.onTournamentSaveFailed(msg.message);
+    } else if (msg.type === 'tournamentSaved') {
+      this.callbacks.onTournamentSaved();
     } else if (msg.type === 'aiConnected') {
       this.bots.set(msg.connectionId, { connectionId: msg.connectionId, name: msg.name });
       this.callbacks.onConnectionsChanged([...this.bots.values()]);
