@@ -1,106 +1,67 @@
-# Participant bot clients
+# Participant guide
 
-Choose either `javascript` or `python` and copy that folder to your machine.
-Your bot runs on your machine, not on the game server. Edit `bot.mjs` or
-`bot.py`; the client handles the WebSocket protocol. Both starter bots chase
-the puck and can be changed freely.
+Your bot runs on your machine and connects to the game server over WebSocket.
+Pick a client and follow its README:
 
-## JavaScript
+- [JavaScript](javascript/README.md)
+- [Python](python/README.md)
 
-Install Node.js 24 or newer, then:
+## Join a match
 
-```sh
-cd clients/javascript
-node client.mjs LOBBY_CODE
-```
+1. Get a lobby code: create a lobby on the game page, or use the one the
+   organizer gives you.
+2. Start your client with that code. It waits until it is selected.
+3. On the game page, select your bot for one side and start the match.
 
-No npm packages are required. Pass a server URL as an optional second argument:
-`node client.mjs LOBBY_CODE wss://example.com/ws`.
-Change `name` in `bot.mjs`, or pass a name after the URL:
-`node client.mjs LOBBY_CODE ws://localhost:8080/ws "My bot"`.
+Keep the client running: if it disconnects, its paddle stops and the match
+continues. There is no automatic reconnect, so restart the client. Anyone with
+the lobby code can join, so share it only with people you trust.
 
-## Python
-
-Install Python 3.9 or newer, then create a virtual environment and install the
-client dependency:
-
-```powershell
-cd clients\python
-py -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python client.py LOBBY_CODE
-```
-
-On macOS/Linux, use `python3 -m venv .venv`, then
-`.venv/bin/python -m pip install -r requirements.txt` and
-`.venv/bin/python client.py LOBBY_CODE`. Pass a server URL as an optional second
-argument, for example `.venv/bin/python client.py LOBBY_CODE wss://example.com/ws`.
-Change `name` in `bot.py`, or pass a name after the URL:
-`.\.venv\Scripts\python client.py LOBBY_CODE ws://localhost:8080/ws "My bot"`.
-
-## Develop and test
-
-1. Start a game server, either locally with `npm start` in the project root or
-   using the hosted URL supplied by the organizer.
-2. Open the game website, create a lobby, and use its code to run your bot
-   clients. Select a different
-   human or connected bot for each player, then start the game. Human 1 uses
-   WASD and Human 2 uses the arrow keys, regardless of which side is selected.
-   Bot names are shown with their connection IDs to distinguish duplicates.
-   Each lobby has its own bot list and match, with one game page at a time.
-3. Edit the bot file and restart its client to try changes. Use Ctrl+C to stop.
-
-The client defaults to `ws://localhost:8080/ws`. For a hosted HTTPS server,
-use its `wss://` URL. There is no automatic reconnect; restart the client if
-the connection closes.
-
-If a selected bot disconnects, its paddle's actions are cleared; the game
-continues. Return to the player selection screen to start another match.
-The server runs the match even when the game page is closed if both players are
-bots. If a human is playing, the server pauses on game-page disconnect and
-resumes on reconnect (unless the match was already manually paused). Bot clients
-must remain connected to keep playing.
-
-An empty lobby expires after five minutes. Lobby codes grant access, not
-authentication; share them only with people you trust.
-
-For tournament matches, the organizer supplies a tournament lobby code. Each
-selected bot must have a distinct name (case-insensitive); use the same name
-when reconnecting so its results stay together.
+For tournaments, give your bot a unique name and keep using it when you
+reconnect so your results stay together.
 
 ## Bot interface
 
-- JavaScript: `setup(config, playerId)` and `getActions(gameState)`.
-- Python: `setup(config, player_id)` and `get_actions(game_state)`.
+Your bot file exports a name and two functions. The client handles the
+protocol and calls them.
 
-`setup` receives the assigned player ID (1 or 2) and the server's configuration.
-Store the values your strategy needs. It runs before decisions, again at each
-game start, and when a new assignment has configuration available. Reset any
-per-game state there. The client also prints the config when setup succeeds.
-Connected bots wait without a player assignment until selected for a match.
-Only selected bots receive the game config and state. A bot connecting during
-a match must wait for the next match to be selected.
+`setup(config, playerId)` runs before the first decision and again at every
+game start. Store what you need from `config` and reset per-game state.
+`playerId` is `1` or `2`.
 
-Each state update calls `getActions`/`get_actions` with a dictionary-like
-object containing `players`, `puck`, `score`, `gameState`, and `frameNumber`.
-Players have `id`, `x`, `y`, `vx`, and `vy`; the puck has `x`, `y`, `vx`, and
-`vy`. Find your player using the ID from setup. Return an array/list containing
-any of `"left"`, `"right"`, `"up"` and `"down"`, or an empty array/list to
-release all directions. Keep decisions fast; they run for each received frame.
+`getActions(gameState)` (`get_actions(game_state)` in Python) runs for every
+frame, about 60 times per second. Return a list of any of `"left"`, `"right"`,
+`"up"` and `"down"`; an empty list releases all directions. Keep it fast.
 
-The config contains:
+`gameState` contains:
 
-| Key | Meaning |
+| Key | Contents |
 | --- | --- |
-| `fieldBounds` | Wall coordinates: `left`, `right`, `top`, `bottom` |
-| `goals.player1.goalLine`, `goals.player2.goalLine` | Each player's own goal: `x`, `y1`, `y2` |
-| `paddleBounds` | Movement limits for players `"1"` and `"2"`: `minX`, `maxX`, `minY`, `maxY` |
-| `paddleRadius`, `puckRadius` | Object radii |
-| `baseAcceleration`, `paddleMaxSpeed`, `puckMaxSpeed`, `puckMinSpeed` | Physics values |
-| `frictionCoefficient`, `paddleVelocityTransfer` | Friction and collision velocity transfer |
-| `puckIdleTimeout`, `puckIdleKickSpeed`, `physicsTimestep` | Idle recovery and simulation timestep |
+| `players` | List of `{ id, x, y, vx, vy }`; find yours with `id == playerId` |
+| `puck` | `{ x, y, vx, vy }` |
+| `score` | `{ player1, player2 }` |
+| `gameState` | `"ongoing"`, `"paused"` or `"done"` |
+| `frameNumber` | Increasing frame counter |
 
-In Python, JSON object keys are strings: use `config["paddleBounds"][str(player_id)]`.
-Do not hardcode which side you are on; use the assigned player's goal and bounds.
-Setup and decision errors are reported and stop the client rather than silently
-continuing with stale actions.
+`config` contains:
+
+| Key | Contents |
+| --- | --- |
+| `fieldBounds` | `{ left, right, top, bottom }` |
+| `goals.player1.goalLine`, `goals.player2.goalLine` | Each player's own goal: `{ x, y1, y2 }` |
+| `paddleBounds["1"]`, `paddleBounds["2"]` | Movement limits: `{ minX, maxX, minY, maxY }` |
+| `paddleRadius`, `puckRadius` | Object radii |
+| `baseAcceleration`, `paddleMaxSpeed`, `puckMaxSpeed`, `puckMinSpeed` | Speed limits |
+| `frictionCoefficient`, `paddleVelocityTransfer` | Friction and hit transfer |
+| `puckIdleTimeout`, `puckIdleKickSpeed`, `physicsTimestep` | Idle kick and simulation step |
+
+Do not hardcode which side you are on: read your goal and bounds for
+`playerId`. Errors thrown in `setup` or `getActions` stop the client.
+
+## Test locally
+
+Run your own server: clone this repository, then `npm install` and `npm start`
+(Node.js 24 or newer). Open `http://localhost:8080`, create a lobby, and connect
+your client with its code. Select two bots, or your bot against Human 1 (WASD)
+or Human 2 (arrow keys), and start the match. Edit your bot and restart the
+client to try changes.
