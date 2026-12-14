@@ -78,5 +78,4 @@ Pushes to `main` then deploy automatically through
 `fly tokens create deploy`. Deploys restart the server and drop live lobbies,
 so avoid deploying during a tournament. Keep the machine count at one; a second
 machine would have its own lobbies. Results are in the volume; download them
-with `fly ssh console -C "cat /data/tournaments.json"`. If the server logs a
-permission error writing there, run `fly ssh console -C "chown node /data"`.
+with `fly ssh console -C "cat /data/tournaments.json"`.
