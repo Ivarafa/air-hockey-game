@@ -12,7 +12,9 @@ Never commit the password.
 
 Results are stored in `data/tournaments.json`, or the file named by
 `TOURNAMENT_DATA_PATH`. Back it up and keep it across deployments. The file is
-designed for a single server process.
+designed for a single server process. On Fly.io, set the password with
+`fly secrets set` and see the [deploy section](../README.md#deploy-to-flyio)
+for where results live.
 
 ## Run a tournament
 

@@ -1,5 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { LobbyManager } from './LobbyManager.ts';
@@ -17,6 +18,16 @@ const tournaments = new TournamentStore(tournamentFile);
 const lobbies = new LobbyManager(tournaments);
 const organizerPassword = process.env.ORGANIZER_PASSWORD;
 const authAttempts = new Map<string, { count: number; expires: number }>();
+
+// Fly's proxy terminates TLS and sets Fly-Client-IP; the header is only trusted on Fly,
+// where FLY_APP_NAME is set, so a direct client cannot spoof it to dodge the login limit.
+const trustFlyProxy = Boolean(process.env.FLY_APP_NAME);
+
+function clientAddress(request: IncomingMessage): string {
+  const forwarded = trustFlyProxy ? request.headers['fly-client-ip'] : undefined;
+  if (typeof forwarded === 'string' && forwarded.length > 0 && forwarded.length <= 45) return forwarded;
+  return request.socket.remoteAddress ?? 'unknown';
+}
 
 function authenticate(password: unknown, address: string): boolean {
   const now = Date.now();
@@ -38,7 +49,7 @@ wss.on('connection', (ws: WebSocket, request) => {
   let role: 'game' | 'ai' | null = null;
   let myConnectionId: string | null = null;
   let lobby: Lobby | null = null;
-  const address = request.socket.remoteAddress ?? 'unknown';
+  const address = clientAddress(request);
 
   // Per-connection rate limiting (max 60 messages/second)
   let messageCount = 0;

@@ -59,5 +59,24 @@ lobbies. Lobby codes are shared access codes, not authentication.
 | `ORGANIZER_PASSWORD` | unset | Enables organizer login; see the [organizer guide](docs/organizer.md) |
 | `TOURNAMENT_DATA_PATH` | `data/tournaments.json` | Tournament history file |
 
-The `Dockerfile` builds the production image; pushes to `main` publish it
-through `.github/workflows/cd.yml`.
+## Deploy to Fly.io
+
+The server keeps lobbies in memory and runs matches in-process, so it needs
+one always-on machine. `fly.toml` configures that, with a volume at `/data`
+for tournament history, and the `Dockerfile` builds the image.
+
+One-time setup with the [Fly CLI](https://fly.io/docs/flyctl/install/):
+
+```sh
+fly launch --copy-config --no-deploy   # creates the app; keep the fly.toml settings
+fly secrets set ORGANIZER_PASSWORD=...  # optional, enables tournaments
+fly deploy                              # also creates the data volume
+```
+
+Pushes to `main` then deploy automatically through
+`.github/workflows/deploy.yml`; add a `FLY_API_TOKEN` repository secret from
+`fly tokens create deploy`. Deploys restart the server and drop live lobbies,
+so avoid deploying during a tournament. Keep the machine count at one; a second
+machine would have its own lobbies. Results are in the volume; download them
+with `fly ssh console -C "cat /data/tournaments.json"`. If the server logs a
+permission error writing there, run `fly ssh console -C "chown node /data"`.
