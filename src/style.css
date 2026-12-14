@@ -35,14 +35,20 @@ body {
 
 #lobby-selector:not([hidden]), #match-selector:not([hidden]) {
   position: absolute;
-  top: 125px;
+  top: 110px;
   display: grid;
-  gap: 16px;
+  gap: 12px;
   width: min(520px, 85%);
   text-align: center;
   color: #fff;
   max-height: 75vh;
   overflow: auto;
+}
+
+.menu-title {
+  margin: 0 0 4px;
+  font-size: 48px;
+  font-weight: bold;
 }
 
 #lobby-selector label, #match-selector label {

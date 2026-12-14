@@ -104,7 +104,7 @@ export class MenuManager {
   public render(): void {
     switch (this.currentMenu) {
       case 'main':
-        this.renderer.drawMainMenu([], this.selectedIndex);
+        this.renderer.drawMainMenu();
         break;
       case 'pause':
         this.renderer.drawPauseMenu(this.getPauseMenuOptions(), this.selectedIndex);

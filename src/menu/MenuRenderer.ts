@@ -14,39 +14,9 @@ export class MenuRenderer {
     this.ctx = context;
   }
 
-  // Draw main menu
-  public drawMainMenu(options: MenuOption[], selectedIndex: number): void {
+  // The main menu is HTML (#lobby-selector / #match-selector) layered over a blank canvas.
+  public drawMainMenu(): void {
     this.clearCanvas();
-    
-    // Draw title
-    this.ctx.fillStyle = '#FFFFFF';
-    this.ctx.font = 'bold 48px "Courier New", monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('AIR HOCKEY', this.canvas.width / 2, 150);
-
-    // Draw menu options
-    this.ctx.font = '24px "Courier New", monospace';
-    const startY = 250;
-    const spacing = 50;
-
-    options.forEach((option, index) => {
-      const y = startY + (index * spacing);
-      
-      // Highlight selected option
-      if (index === selectedIndex) {
-        // Draw selection background
-        this.ctx.fillStyle = '#FFFFFF';
-        this.ctx.fillRect(this.canvas.width / 2 - 200, y - 30, 400, 40);
-        
-        // Draw selected text in black
-        this.ctx.fillStyle = '#000000';
-      } else {
-        // Draw normal text in white
-        this.ctx.fillStyle = '#FFFFFF';
-      }
-      
-      this.ctx.fillText(option.label, this.canvas.width / 2, y);
-    });
   }
 
   // Draw pause menu overlay
