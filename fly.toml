@@ -1,7 +1,7 @@
 # Fly.io configuration. The server keeps lobbies in memory and runs the
 # simulation in-process, so it must run as exactly one always-on Machine.
 app = "air-hockey-game"
-primary_region = "arn"
+primary_region = "fra"
 
 [env]
   PORT = "8080"
