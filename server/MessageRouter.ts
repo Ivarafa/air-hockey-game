@@ -97,7 +97,7 @@ export class MessageRouter {
       }
       this.clearMatch();
     } else if (msg.type === 'startGame') {
-      this.startGame(msg.players);
+      this.startGame(msg.players, msg.timeLimitSeconds);
     } else if (msg.type === 'humanActions') {
       if (!this.game || !this.players || this.game.getGameState() !== 'ongoing') return;
       const playerId = msg.playerId;
@@ -135,7 +135,14 @@ export class MessageRouter {
     );
   }
 
-  private startGame(rawPlayers: unknown): void {
+  private validTimeLimit(raw: unknown): number | null | undefined {
+    if (raw === null || raw === undefined) return null;
+    const valid = typeof raw === 'number' && Number.isInteger(raw) &&
+      raw >= GAME_CONFIG.MATCH_TIME_LIMIT_MIN_SECONDS && raw <= GAME_CONFIG.MATCH_TIME_LIMIT_MAX_SECONDS;
+    return valid ? raw : undefined;
+  }
+
+  private startGame(rawPlayers: unknown, rawTimeLimit: unknown): void {
     if (this.game) {
       this.notifyGame({ type: 'matchError', message: 'A match is already active' });
       return;
@@ -143,6 +150,11 @@ export class MessageRouter {
     if (!Array.isArray(rawPlayers) || rawPlayers.length !== 2 ||
         typeof rawPlayers[0] !== 'string' || typeof rawPlayers[1] !== 'string') {
       this.notifyGame({ type: 'matchError', message: 'Invalid or disconnected player selection' });
+      return;
+    }
+    const timeLimit = this.validTimeLimit(rawTimeLimit);
+    if (timeLimit === undefined) {
+      this.notifyGame({ type: 'matchError', message: `Time limit must be a whole number of seconds between ${GAME_CONFIG.MATCH_TIME_LIMIT_MIN_SECONDS} and ${GAME_CONFIG.MATCH_TIME_LIMIT_MAX_SECONDS}.` });
       return;
     }
 
@@ -163,7 +175,7 @@ export class MessageRouter {
       return;
     }
     this.players = [rawPlayers[0], rawPlayers[1]];
-    this.game = new Game();
+    this.game = new Game(timeLimit);
     this.startTime = performance.now();
     this.game.update(0);
     const gameState = this.game.getSerializableState();

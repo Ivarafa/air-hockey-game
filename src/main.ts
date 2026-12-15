@@ -19,17 +19,29 @@ function main(): void {
 
     // Initialize application controller
     const app = new AppController(canvas);
+    const scoreValue = scoreElement.querySelector<HTMLElement>('#score-value')!;
+    const matchClock = scoreElement.querySelector<HTMLElement>('#match-clock')!;
+
+  function formatClock(seconds: number): string {
+    const whole = Math.ceil(seconds);
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  }
 
   // Update score display
   function updateScoreDisplay(): void {
     const currentState = app.getCurrentState();
     const score = app.getCurrentScore();
+    const clock = app.getMatchClock();
     
     if (currentState === 'game' && score) {
-      const scoreNumbers = scoreElement.querySelector('.score-numbers');
-      if (scoreNumbers) {
-        scoreNumbers.textContent = `${score.player1} - ${score.player2}`;
+      scoreValue.textContent = `${score.player1} - ${score.player2}`;
+      if (clock?.goldenGoal) {
+        matchClock.textContent = 'GOLDEN GOAL';
+      } else if (clock?.timeRemaining !== null && clock?.timeRemaining !== undefined) {
+        matchClock.textContent = formatClock(clock.timeRemaining);
       }
+      matchClock.classList.toggle('golden-goal', !!clock?.goldenGoal);
+      matchClock.hidden = !clock || (clock.timeRemaining === null && !clock.goldenGoal);
       scoreElement.style.display = 'flex';
     } else {
       scoreElement.style.display = 'none';

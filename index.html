@@ -10,7 +10,10 @@
     <div id="app">
       <div id="scoreDisplay" class="score-display">
         <span class="player-name">Player 1</span>
-        <span class="score-numbers">0 - 0</span>
+        <span class="score-numbers">
+          <span id="score-value">0 - 0</span>
+          <span id="match-clock" role="timer" hidden></span>
+        </span>
         <span class="player-name">Player 2</span>
       </div>
       <canvas id="gameCanvas" width="800" height="600"></canvas>
@@ -34,6 +37,16 @@
         <p id="match-tournament-status" hidden></p>
         <label>Player 1 <select id="player1-select"></select></label>
         <label>Player 2 <select id="player2-select"></select></label>
+        <label>Time limit
+          <select id="time-limit-select">
+            <option value="60">1 minute</option>
+            <option value="120">2 minutes</option>
+            <option value="180" selected>3 minutes</option>
+            <option value="300">5 minutes</option>
+            <option value="600">10 minutes</option>
+            <option value="">No limit (first to 7)</option>
+          </select>
+        </label>
         <p id="match-status" role="status"></p>
         <button id="start-match" type="button">Start game</button>
         <button id="show-instructions" type="button">Instructions</button>

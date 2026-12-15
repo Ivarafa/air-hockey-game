@@ -187,7 +187,9 @@ export class CollisionSystem {
     puck.velocity.y += paddle.velocity.y * GAME_CONFIG.PADDLE_VELOCITY_TRANSFER;
   }
 
-  public resolvePuckContacts(puck: Entity, paddle1: Entity, paddle2: Entity): void {
+  // Reflection: the speed multiplier is a physics parameter of the contact response,
+  // so it lives here rather than letting Game re-implement the clamp afterwards.
+  public resolvePuckContacts(puck: Entity, paddle1: Entity, paddle2: Entity, speedMultiplier = 1): void {
     const x = puck.position.x;
     const y = puck.position.y;
     const collision1 = this.checkCircleCollision(puck, paddle1);
@@ -202,11 +204,14 @@ export class CollisionSystem {
 
     if (collision1.hasCollision || collision2.hasCollision) {
       this.separatePuckFromContacts(puck, paddle1, paddle2);
+      puck.velocity.x *= speedMultiplier;
+      puck.velocity.y *= speedMultiplier;
     }
 
+    const maxSpeed = GAME_CONFIG.PUCK_MAX_SPEED * speedMultiplier;
     const speed = puck.getSpeed();
-    if (speed > GAME_CONFIG.PUCK_MAX_SPEED) {
-      const scale = GAME_CONFIG.PUCK_MAX_SPEED / speed;
+    if (speed > maxSpeed) {
+      const scale = maxSpeed / speed;
       puck.velocity.x *= scale;
       puck.velocity.y *= scale;
     }

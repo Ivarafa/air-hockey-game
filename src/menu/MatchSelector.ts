@@ -7,13 +7,14 @@ export class MatchSelector {
     document.querySelector<HTMLSelectElement>('#player2-select')!,
   ];
   private readonly startButton = document.querySelector<HTMLButtonElement>('#start-match')!;
+  private readonly timeLimitSelect = document.querySelector<HTMLSelectElement>('#time-limit-select')!;
   private readonly instructionsButton = document.querySelector<HTMLButtonElement>('#show-instructions')!;
   private readonly status = document.querySelector<HTMLElement>('#match-status')!;
   private connected = false;
   private pending = false;
   private error = '';
 
-  constructor(onStart: (players: [string, string]) => void, onInstructions: () => void) {
+  constructor(onStart: (players: [string, string], timeLimitSeconds: number | null) => void, onInstructions: () => void) {
     this.updateConnections([]);
     this.selects[0].value = 'human1';
     this.selects[1].value = 'human2';
@@ -21,7 +22,7 @@ export class MatchSelector {
       this.error = '';
       this.renderStatus();
     });
-    this.startButton.addEventListener('click', () => onStart(this.getPlayers()));
+    this.startButton.addEventListener('click', () => onStart(this.getPlayers(), this.getTimeLimitSeconds()));
     this.instructionsButton.addEventListener('click', onInstructions);
     this.renderStatus();
   }
@@ -67,6 +68,11 @@ export class MatchSelector {
 
   private getPlayers(): [string, string] {
     return [this.selects[0].value, this.selects[1].value];
+  }
+
+  private getTimeLimitSeconds(): number | null {
+    const seconds = Number.parseInt(this.timeLimitSelect.value, 10);
+    return Number.isInteger(seconds) ? seconds : null;
   }
 
   private renderStatus(): void {

@@ -41,6 +41,8 @@ frame, about 60 times per second. Return a list of any of `"left"`, `"right"`,
 | `puck` | `{ x, y, vx, vy }` |
 | `score` | `{ player1, player2 }` |
 | `gameState` | `"ongoing"`, `"paused"` or `"done"` |
+| `timeRemaining` | Seconds left in regulation, or `null` when the match has no time limit |
+| `goldenGoal` | `true` once time ran out on a draw: the next goal wins and the puck moves twice as fast |
 | `frameNumber` | Increasing frame counter |
 
 `config` contains:

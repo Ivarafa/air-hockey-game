@@ -142,10 +142,13 @@
   - Goal depth limit: Puck stops/resets if it goes beyond x = 40 (left) or x = 760 (right)
 
 ### Game Rules
-- [ ] Winning score: 7 points (first to 7 wins)
+- [x] Winning score: 7 points (first to 7 wins)
 - [ ] Target frame rate: 60 FPS
   - Physics runs at a fixed 120 Hz timestep, independent of display frame rate
-- [ ] Match duration: No time limit (first to 7 wins)
+- [x] Match duration: The lobby's game page picks a time limit (1-10 minutes) or no limit before each match; the server validates it (10-3600 whole seconds, or null for no limit).
+  - The remaining time is sent as `timeRemaining` (seconds, `null` without a limit) and counts down above the game. Paused time does not count.
+  - When time is up, the leader wins. On a draw, golden goal begins: the field resets, `goldenGoal` becomes `true`, and the first goal wins.
+  - During golden goal, puck speed is doubled: the puck leaves paddle hits at twice its speed, the speed cap is 1200 px/s and idle kicks are 500 px/s.
 - [ ] Goal celebration: 2-second pause showing "GOAL!" message
 - [ ] After goal reset: Puck starts at center of the side that conceded the goal
 - [ ] Puck reset position: Center vertically, 25% from the conceding player's goal line
@@ -298,7 +301,7 @@
   4. Selected bots receive `reassigned` with their player ID, then `gameStart` with config
 - [ ] Game state broadcast: `{ type: "gameState", ...state }`, where `state.gameState` is the match status
 - [x] Game config distribution: static geometry and physics/size constants are sent once per game, not per frame
-  - Game client sends `{ type: "startGame", players: [player1, player2] }`, with player values `human1`, `human2`, or bot connection IDs. The server creates the simulation and builds config from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`).
+  - Game client sends `{ type: "startGame", players: [player1, player2], timeLimitSeconds: 180 | null }`, with player values `human1`, `human2`, or bot connection IDs. The server creates the simulation and builds config from `GAME_CONFIG` (`BOT_CONFIG` in `src/types.ts`).
   - Field bounds, goal lines and per-player paddle bounds are defined once (`FIELD_BOUNDS`, `GOALS`, `PADDLE_BOUNDS` in `src/types.ts`) and used by both the game and `config`, so they cannot diverge
   - Server sends config in `gameStart` only to selected bots. Browser-supplied state and config are not used.
   - The server keeps running bot-only matches if the game client disconnects. Matches with humans pause and clear human actions on disconnect; reconnecting resumes them unless manually paused.
@@ -359,6 +362,8 @@
   "puck": { "x": 400, "y": 300, "vx": 0, "vy": 0 },
   "score": { "player1": 0, "player2": 0 },
   "gameState": "ongoing" | "paused" | "done",
+  "timeRemaining": 142.5 | null,
+  "goldenGoal": false,
   "timestamp": 1635724800000,
   "frameNumber": 3600,
   "lastGoalBy": 1 | 2 | null,

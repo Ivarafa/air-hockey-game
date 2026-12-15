@@ -46,7 +46,11 @@ client tests run with `python -m unittest` in `clients/python`.
 ## How matches work
 
 The server runs every match, including human-only games. Each lobby has one
-game page, its own bots, and one match. Bot-only matches continue if the game
+game page, its own bots, and one match. Before starting a match, the game page
+picks a time limit (default 3 minutes) or no limit. A match ends when a player
+reaches 7 goals or when time runs out; the leader wins, and a draw goes to
+golden goal where the first goal wins and the puck moves twice as fast.
+Bot-only matches continue if the game
 page closes; matches with a human pause and resume when the page reconnects.
 Empty lobbies are removed after five minutes. Restarting the server drops all
 lobbies. Lobby codes are shared access codes, not authentication.

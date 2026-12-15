@@ -44,6 +44,9 @@ export const GAME_CONFIG = {
   // Game rules
   WINNING_SCORE: 7,
   TARGET_FPS: 60,
+  MATCH_TIME_LIMIT_MIN_SECONDS: 10,
+  MATCH_TIME_LIMIT_MAX_SECONDS: 3600,
+  GOLDEN_GOAL_PUCK_SPEED_MULTIPLIER: 2,
   
   // Menu layout constants
   MENU: {
@@ -211,6 +214,9 @@ export interface SerializableGameState {
   puck: { x: number; y: number; vx: number; vy: number };
   score: { player1: number; player2: number };
   gameState: GameState;
+  // Seconds left in regulation, or null when the match has no time limit.
+  timeRemaining: number | null;
+  goldenGoal: boolean;
   timestamp: number;
   frameNumber: number;
   fieldBounds: FieldBounds;

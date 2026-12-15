@@ -38,6 +38,8 @@ gameState.players[]    { id, x, y, vx, vy }
 gameState.puck         { x, y, vx, vy }
 gameState.score        { player1, player2 }
 gameState.gameState    'ongoing' | 'paused' | 'done'
+gameState.timeRemaining  seconds left in regulation, or null without a time limit
+gameState.goldenGoal     true after a timed draw: next goal wins, puck speed doubled
 gameState.frameNumber
 ```
 

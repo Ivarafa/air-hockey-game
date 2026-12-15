@@ -15,7 +15,12 @@ export class Game {
   private accumulator = 0;
   private puckIdleTime = 0;
   private frameNumber = 0;
-  constructor() {
+  private readonly timeLimit: number | null;
+  private elapsedTime = 0;
+  private goldenGoal = false;
+
+  constructor(timeLimitSeconds: number | null = null) {
+    this.timeLimit = timeLimitSeconds;
     this.collisionSystem = new CollisionSystem();
     
     this.player1 = new Player(1, 200, 300, { ...PADDLE_BOUNDS[1] });
@@ -52,6 +57,7 @@ export class Game {
     if (!this.checkGoals()) {
       this.recoverIdlePuck(deltaTime);
     }
+    this.advanceClock(deltaTime);
   }
 
   // Public interface for input system
@@ -75,11 +81,19 @@ export class Game {
     return { ...this.score };
   }
 
+  public getTimeRemaining(): number | null {
+    return this.timeLimit === null ? null : Math.max(0, this.timeLimit - this.elapsedTime);
+  }
+
+  public isGoldenGoal(): boolean {
+    return this.goldenGoal;
+  }
+
   private handleCollisions(): void {
     this.collisionSystem.resolvePaddleCollision(this.player1, this.player2);
 
     this.collisionSystem.resolveAllWallCollisions(this.puck);
-    this.collisionSystem.resolvePuckContacts(this.puck, this.player1, this.player2);
+    this.collisionSystem.resolvePuckContacts(this.puck, this.player1, this.player2, this.puck.getSpeedMultiplier());
     this.collisionSystem.resolveAllWallCollisions(this.puck);
   }
 
@@ -94,13 +108,33 @@ export class Game {
       this.score.player2++;
     }
 
-    const gameIsOver = this.score.player1 >= GAME_CONFIG.WINNING_SCORE || this.score.player2 >= GAME_CONFIG.WINNING_SCORE;
+    const gameIsOver = this.goldenGoal ||
+      this.score.player1 >= GAME_CONFIG.WINNING_SCORE || this.score.player2 >= GAME_CONFIG.WINNING_SCORE;
     if (gameIsOver) {
       this.gameState = 'done';
     } else {
-      this.resetAfterGoal(goalResult.scoringPlayer);
+      this.resetPositions(goalResult.scoringPlayer === 1 ? 550 : 250);
     }
     return true;
+  }
+
+  // Reflection: the clock advances after goal checks so a goal on the final step still
+  // counts, and the time-up decision then sees the final regulation score.
+  private advanceClock(deltaTime: number): void {
+    if (this.timeLimit === null || this.goldenGoal || this.gameState !== 'ongoing') return;
+
+    this.elapsedTime += deltaTime;
+    if (this.elapsedTime + 1e-9 < this.timeLimit) return;
+
+    this.elapsedTime = this.timeLimit;
+    if (this.score.player1 !== this.score.player2) {
+      this.gameState = 'done';
+      return;
+    }
+    this.goldenGoal = true;
+    this.puck.setSpeedMultiplier(GAME_CONFIG.GOLDEN_GOAL_PUCK_SPEED_MULTIPLIER);
+    this.puckIdleTime = 0;
+    this.resetPositions(400);
   }
 
   private recoverIdlePuck(deltaTime: number): void {
@@ -114,12 +148,13 @@ export class Game {
     if (this.puckIdleTime + 1e-9 < GAME_CONFIG.PUCK_IDLE_TIMEOUT) return;
 
     const angle = Math.random() * Math.PI * 2;
-    this.puck.velocity.x = Math.cos(angle) * GAME_CONFIG.PUCK_IDLE_KICK_SPEED;
-    this.puck.velocity.y = Math.sin(angle) * GAME_CONFIG.PUCK_IDLE_KICK_SPEED;
+    const kickSpeed = GAME_CONFIG.PUCK_IDLE_KICK_SPEED * this.puck.getSpeedMultiplier();
+    this.puck.velocity.x = Math.cos(angle) * kickSpeed;
+    this.puck.velocity.y = Math.sin(angle) * kickSpeed;
     this.puckIdleTime = 0;
   }
 
-  private resetAfterGoal(scoringPlayer: number): void {
+  private resetPositions(puckX: number): void {
     this.player1.position.x = 200;
     this.player1.position.y = 300;
     this.player1.velocity.x = 0;
@@ -130,11 +165,7 @@ export class Game {
     this.player2.velocity.x = 0;
     this.player2.velocity.y = 0;
 
-    if (scoringPlayer === 1) {
-      this.puck.reset(550, 300);
-    } else {
-      this.puck.reset(250, 300);
-    }
+    this.puck.reset(puckX, 300);
   }
 
   // Toggle pause state
@@ -181,6 +212,8 @@ export class Game {
       },
       score: { ...this.score },
       gameState: this.gameState,
+      timeRemaining: this.getTimeRemaining(),
+      goldenGoal: this.goldenGoal,
       timestamp: Date.now(),
       frameNumber: this.frameNumber,
       fieldBounds: { ...FIELD_BOUNDS },

@@ -38,7 +38,7 @@ export class AppController {
     this.renderer = new Renderer(canvas);
     this.menuManager = new MenuManager(canvas);
     this.matchSelector = new MatchSelector(
-      players => this.startMatch(players),
+      (players, timeLimitSeconds) => this.startMatch(players, timeLimitSeconds),
       () => {
         this.matchSelector.setVisible(false);
         this.menuManager.showInstructions();
@@ -288,11 +288,11 @@ export class AppController {
     this.lobbyStatus.textContent = '';
   }
 
-  private startMatch(players: [string, string]): void {
+  private startMatch(players: [string, string], timeLimitSeconds: number | null): void {
     if (!players[0] || !players[1] || players[0] === players[1]) return;
     if (this.wsManager?.isConnected()) {
       this.matchSelector.setPending(true);
-      this.wsManager.sendStartGame(players);
+      this.wsManager.sendStartGame(players, timeLimitSeconds);
     } else {
       this.matchSelector.showError('Connect to the server before starting a match.');
     }
@@ -371,6 +371,11 @@ export class AppController {
 
   public getCurrentScore(): { player1: number; player2: number } | null {
     return this.currentState === 'game' ? this.gameState?.score ?? null : null;
+  }
+
+  public getMatchClock(): { timeRemaining: number | null; goldenGoal: boolean } | null {
+    if (this.currentState !== 'game' || !this.gameState) return null;
+    return { timeRemaining: this.gameState.timeRemaining, goldenGoal: this.gameState.goldenGoal };
   }
 
   public start(): void {

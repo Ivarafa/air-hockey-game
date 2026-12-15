@@ -101,8 +101,8 @@ export class WebSocketManager {
     return this.joined && this.ws?.readyState === WebSocket.OPEN;
   }
 
-  public sendStartGame(players: [string, string]): void {
-    this.send({ type: 'startGame', players });
+  public sendStartGame(players: [string, string], timeLimitSeconds: number | null): void {
+    this.send({ type: 'startGame', players, timeLimitSeconds });
   }
 
   public sendHumanActions(playerId: 1 | 2, actions: GameAction[]): void {

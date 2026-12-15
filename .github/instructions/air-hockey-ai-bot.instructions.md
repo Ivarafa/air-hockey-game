@@ -25,6 +25,7 @@ export function getActions(gameState) {
 - `players[]` → `{ id, x, y, vx, vy }`
 - `puck` → `{ x, y, vx, vy }`
 - `score`, `gameState` ('ongoing'|'paused'|'done'), `frameNumber`
+- `timeRemaining` (seconds left, or `null` with no time limit) and `goldenGoal` (`true` after a timed draw: next goal wins, puck speed is doubled)
 
 `config`, passed only to `setup`, holds static geometry and physics sent once by the server at game start:
 - `fieldBounds` → `{ left, right, top, bottom }`

@@ -3,7 +3,7 @@ import { WebSocket } from 'ws';
 import { ConnectionManager } from './ConnectionManager.ts';
 import { MessageRouter } from './MessageRouter.ts';
 import { BOT_CONFIG_SCHEMA, sanitizeBotConfig } from './types.ts';
-import { BOT_CONFIG } from '../src/types.ts';
+import { BOT_CONFIG, GAME_CONFIG } from '../src/types.ts';
 
 function fakeSocket() {
   return { readyState: WebSocket.OPEN, send: vi.fn() } as unknown as WebSocket & { send: ReturnType<typeof vi.fn> };
@@ -135,6 +135,37 @@ describe('authoritative match routing', () => {
     expect(ai.playerId).toBeNull();
     expect(other.playerId).toBeNull();
     expect(sentMessages(aiSocket).at(-1)?.type).toBe('unassigned');
+  });
+
+  it.each([
+    ['a string', '180'],
+    ['a fraction', 90.5],
+    ['below the minimum', GAME_CONFIG.MATCH_TIME_LIMIT_MIN_SECONDS - 1],
+    ['above the maximum', GAME_CONFIG.MATCH_TIME_LIMIT_MAX_SECONDS + 1],
+    ['NaN', NaN],
+    ['an object', { seconds: 180 }],
+  ])('rejects a time limit that is %s without starting a match', (_label, timeLimitSeconds) => {
+    const { router, ai, gameSocket } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], timeLimitSeconds });
+    expect(ai.playerId).toBeNull();
+    expect(router.hasMatch()).toBe(false);
+    expect(sentMessages(gameSocket).map(message => message.type)).toEqual(['matchError']);
+  });
+
+  it.each([undefined, null])('starts an untimed match when the time limit is %s', (timeLimitSeconds) => {
+    const { router, ai, gameSocket } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], timeLimitSeconds });
+    expect(sentMessages(gameSocket)[0]).toMatchObject({
+      type: 'matchStarted', gameState: { timeRemaining: null, goldenGoal: false },
+    });
+  });
+
+  it('creates the match with the validated time limit', () => {
+    const { router, ai, gameSocket } = setup();
+    router.handleGameMessage({ type: 'startGame', players: ['human1', ai.connectionId], timeLimitSeconds: GAME_CONFIG.MATCH_TIME_LIMIT_MIN_SECONDS });
+    expect(sentMessages(gameSocket)[0]).toMatchObject({
+      type: 'matchStarted', gameState: { timeRemaining: GAME_CONFIG.MATCH_TIME_LIMIT_MIN_SECONDS, goldenGoal: false },
+    });
   });
 
   it('rejects duplicate or disconnected selections without changing the existing match', () => {

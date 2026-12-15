@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game } from './Game';
 import { BOT_CONFIG, GAME_CONFIG } from '../types';
 
@@ -276,6 +276,142 @@ describe('idle puck recovery', () => {
     advance(timeoutSteps);
 
     expect(random).not.toHaveBeenCalled();
+  });
+});
+
+describe('match time limit', () => {
+  const step = GAME_CONFIG.PHYSICS_TIMESTEP;
+  const limit = 10;
+  const limitSteps = Math.round(limit / step);
+
+  // Idle kicks go straight down so they bounce between the long walls and never score.
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.25);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function createTimedGame(timeLimit: number | null = limit) {
+    const game = new Game(timeLimit);
+    let frame = 0;
+    const advance = (steps: number): void => {
+      for (let i = 0; i < steps; i++) {
+        frame++;
+        game.update(frame * step * 1000);
+      }
+    };
+    const scoreFor = (player: 1 | 2): void => {
+      game.getPuck().position.x = player === 1
+        ? GAME_CONFIG.FIELD_MARGIN + GAME_CONFIG.FIELD_WIDTH
+        : GAME_CONFIG.FIELD_MARGIN;
+      game.getPuck().position.y = 300;
+      advance(1);
+    };
+    return { game, advance, scoreFor };
+  }
+
+  it('reports no clock when there is no time limit', () => {
+    const { game, advance } = createTimedGame(null);
+    advance(limitSteps * 2);
+    const state = game.getSerializableState();
+    expect(state.timeRemaining).toBeNull();
+    expect(state.goldenGoal).toBe(false);
+    expect(state.gameState).toBe('ongoing');
+  });
+
+  it('counts down only while the match is ongoing', () => {
+    const { game, advance } = createTimedGame();
+    expect(game.getSerializableState().timeRemaining).toBe(limit);
+
+    advance(limitSteps / 2);
+    expect(game.getSerializableState().timeRemaining).toBeCloseTo(limit / 2);
+
+    game.togglePause();
+    advance(limitSteps);
+    expect(game.getSerializableState().timeRemaining).toBeCloseTo(limit / 2);
+  });
+
+  it('ends the match when time is up and a player leads', () => {
+    const sim = createTimedGame();
+    sim.scoreFor(1);
+    sim.advance(limitSteps - 2);
+    expect(sim.game.getGameState()).toBe('ongoing');
+
+    sim.advance(1);
+
+    expect(sim.game.getGameState()).toBe('done');
+    expect(sim.game.getScore()).toEqual({ player1: 1, player2: 0 });
+    expect(sim.game.getSerializableState().timeRemaining).toBe(0);
+    expect(sim.game.isGoldenGoal()).toBe(false);
+  });
+
+  it('counts a goal scored on the final step before deciding the match', () => {
+    const sim = createTimedGame();
+    sim.advance(limitSteps - 1);
+    sim.scoreFor(2);
+
+    expect(sim.game.getScore()).toEqual({ player1: 0, player2: 1 });
+    expect(sim.game.getGameState()).toBe('done');
+  });
+
+  it('starts golden goal from a reset field when time is up on a draw', () => {
+    const sim = createTimedGame();
+    sim.scoreFor(1);
+    sim.scoreFor(2);
+    sim.advance(limitSteps - 3);
+    sim.game.getPuck().position.x = 300;
+    sim.game.getPuck().position.y = 100;
+    sim.game.getPuck().velocity.x = 50;
+    expect(sim.game.isGoldenGoal()).toBe(false);
+
+    sim.advance(1);
+
+    expect(sim.game.getGameState()).toBe('ongoing');
+    const state = sim.game.getSerializableState();
+    expect(state.goldenGoal).toBe(true);
+    expect(state.timeRemaining).toBe(0);
+    expect(state.puck).toEqual({ x: 400, y: 300, vx: 0, vy: 0 });
+    expect(state.players[0]).toMatchObject({ x: 200, y: 300 });
+    expect(state.players[1]).toMatchObject({ x: 600, y: 300 });
+  });
+
+  it('ends golden goal on the first goal regardless of the winning score', () => {
+    const sim = createTimedGame();
+    sim.advance(limitSteps);
+    expect(sim.game.isGoldenGoal()).toBe(true);
+
+    sim.scoreFor(2);
+
+    expect(sim.game.getGameState()).toBe('done');
+    expect(sim.game.getScore()).toEqual({ player1: 0, player2: 1 });
+    expect(sim.game.getSerializableState().goldenGoal).toBe(true);
+  });
+
+  it('doubles the puck speed limit and paddle hits during golden goal', () => {
+    const hitSpeed = (timeLimit: number | null) => {
+      const sim = createTimedGame(timeLimit);
+      if (timeLimit !== null) sim.advance(limitSteps);
+      sim.game.getPlayer1().position.x = 375;
+      sim.game.getPlayer1().velocity.x = GAME_CONFIG.PADDLE_MAX_SPEED;
+      sim.advance(1);
+      return sim.game.getPuck().getSpeed();
+    };
+
+    expect(hitSpeed(null)).toBeCloseTo(GAME_CONFIG.PUCK_MAX_SPEED);
+    expect(hitSpeed(limit)).toBeGreaterThan(GAME_CONFIG.PUCK_MAX_SPEED);
+    expect(hitSpeed(limit)).toBeLessThanOrEqual(
+      GAME_CONFIG.PUCK_MAX_SPEED * GAME_CONFIG.GOLDEN_GOAL_PUCK_SPEED_MULTIPLIER + 1e-6);
+  });
+
+  it('kicks the idle puck at double speed during golden goal', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const sim = createTimedGame();
+    sim.advance(limitSteps);
+    sim.advance(Math.round(GAME_CONFIG.PUCK_IDLE_TIMEOUT / step));
+
+    expect(sim.game.getPuck().velocity.x).toBeCloseTo(
+      GAME_CONFIG.PUCK_IDLE_KICK_SPEED * GAME_CONFIG.GOLDEN_GOAL_PUCK_SPEED_MULTIPLIER);
   });
 });
 

@@ -13,6 +13,8 @@ export const description = 'Starter AI — copy this file to build your own';
  *   .puck       { x, y, vx, vy }
  *   .score      { player1, player2 }
  *   .gameState  'ongoing' | 'paused' | 'done'
+ *   .timeRemaining  seconds left, or null without a time limit
+ *   .goldenGoal     true after a timed draw: next goal wins, puck speed doubled
  *   .frameNumber
  *
  * `config` holds static constants, delivered to setup when available.
